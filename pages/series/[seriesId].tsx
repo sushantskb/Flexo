@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/router";
 import axios from "axios";
+import usePlaybackWatchTime from "@/hooks/usePlaybackWatchTime";
 import { useSelectionStore } from "@/zustand/useSelectStore";
 import useSeries from "@/hooks/useSeries";
 import {
@@ -134,6 +135,7 @@ export default function SeriesPage() {
   const playerRef = useRef<MediaPlayerInstance>(null);
   const hasSeekedRef = useRef(false);
   const nextEpTriggeredRef = useRef(false);
+  const watchTime = usePlaybackWatchTime();
 
   const [activeSeason, setActiveSeason] = useState(0);
   const [playing, setPlaying] = useState<PlayTarget | null>(null);
@@ -240,6 +242,7 @@ export default function SeriesPage() {
       nextEpTriggeredRef.current = false;
       setShowNextEp(false);
       hasSeekedRef.current = false;
+      watchTime.resetPosition();
     }
   }, [playing, findNextEpisode]);
 
@@ -249,6 +252,7 @@ export default function SeriesPage() {
     const currentTime = playerRef.current.currentTime;
     const duration = playerRef.current.duration;
     if (currentTime < 3 || !duration) return;
+    const watchedSecondsDelta = watchTime.takePending();
     try {
       const percentage = duration > 0 ? (currentTime / duration) * 100 : 0;
       await axios.post("/api/watch-progress", {
@@ -262,10 +266,11 @@ export default function SeriesPage() {
         episodeLabel: playing.episodeLabel,
         currentTime,
         duration,
+        watchedSecondsDelta,
       });
       setSavedTimes((prev) => ({ ...prev, [playing.episodeId]: { currentTime, percentage } }));
-    } catch {}
-  }, [playing, data, profile?.id, seriesId]);
+    } catch { watchTime.restorePending(watchedSecondsDelta); }
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending]);
 
   // Periodic auto-save progress
   useEffect(() => {
@@ -283,6 +288,7 @@ export default function SeriesPage() {
       const currentTime = playerRef.current.currentTime;
       const duration = playerRef.current.duration;
       if (currentTime < 3 || !duration) return;
+      const watchedSecondsDelta = watchTime.takePending();
 
       const body = {
         profileId: profile?.id || null,
@@ -295,6 +301,7 @@ export default function SeriesPage() {
         episodeLabel: playing.episodeLabel,
         currentTime,
         duration,
+        watchedSecondsDelta,
       };
 
       fetch("/api/watch-progress", {
@@ -304,7 +311,7 @@ export default function SeriesPage() {
         },
         body: JSON.stringify(body),
         keepalive: true,
-      }).catch(() => {});
+      }).catch(() => watchTime.restorePending(watchedSecondsDelta));
     };
 
     const handleVisibilityChange = () => {
@@ -324,7 +331,7 @@ export default function SeriesPage() {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [playing, data, profile?.id, seriesId]);
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending]);
 
   // Seek to saved position on canplay
   const handleCanPlay = useCallback(() => {
@@ -339,6 +346,9 @@ export default function SeriesPage() {
 
   // Time update — show "Next Episode" card at last 1 min
   const handleTimeUpdate = useCallback(() => {
+    if (playerRef.current) {
+      watchTime.onTimeUpdate(playerRef.current.currentTime, !playerRef.current.paused);
+    }
     if (!playerRef.current || nextEpTriggeredRef.current) return;
     const currentTime = playerRef.current.currentTime;
     const duration = playerRef.current.duration;
@@ -349,7 +359,7 @@ export default function SeriesPage() {
       nextEpTriggeredRef.current = true;
       setShowNextEp(true);
     }
-  }, [nextEpData]);
+  }, [nextEpData, watchTime.onTimeUpdate]);
 
   const exitPlayer = async () => {
     await saveProgress();
@@ -357,8 +367,9 @@ export default function SeriesPage() {
     setPlaying(null);
   };
 
-  const handlePlayNextNow = () => {
+  const handlePlayNextNow = async () => {
     if (!nextEpData) return;
+    await saveProgress();
     if (playing?.episodeId) {
       resetEpisodeProgress(playing.episodeId);
     }
@@ -372,14 +383,15 @@ export default function SeriesPage() {
   };
 
   // On natural end, go to next episode
-  const handleEnded = useCallback(() => {
+  const handleEnded = useCallback(async () => {
+    await saveProgress();
     if (nextEpData) {
       if (playing?.episodeId) resetEpisodeProgress(playing.episodeId);
       setPlaying(nextEpData);
     } else {
       exitPlayer();
     }
-  }, [nextEpData, playing?.episodeId]);
+  }, [nextEpData, playing?.episodeId, saveProgress]);
 
   const playEpisode = (
     videoUrl: string, title: string, episodeId: string,
@@ -420,6 +432,7 @@ export default function SeriesPage() {
             className="h-full w-full font-sans"
             onCanPlay={handleCanPlay}
             onTimeUpdate={handleTimeUpdate}
+            onSeeked={watchTime.resetPosition}
             onEnded={handleEnded}
           >
             <MediaProvider />

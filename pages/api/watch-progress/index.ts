@@ -17,11 +17,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const where = profileId
         ? {
             profileId: profileId as string,
-            ...(getAll ? {} : { percentage: { lt: 99.5 } }),
+            ...(getAll ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }),
           }
         : {
             userId: currentUser.id,
-            ...(getAll ? {} : { percentage: { lt: 99.5 } }),
+            ...(getAll ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }),
           };
 
       const progress = await prismadb.watchProgress.findMany({
@@ -52,20 +52,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         episodeLabel,
         currentTime,
         duration,
+        watchedSecondsDelta,
       } = req.body;
 
       if (!contentType || (!movieId && !episodeId)) {
         return res.status(400).json({ error: "contentType and movieId or episodeId are required" });
       }
 
-      const percentage = duration > 0 ? (currentTime / duration) * 100 : 0;
+      if (!Number.isFinite(currentTime) || !Number.isFinite(duration) || duration <= 0 || currentTime < 0 ||
+          (watchedSecondsDelta !== undefined && (!Number.isFinite(watchedSecondsDelta) || watchedSecondsDelta < 0 || watchedSecondsDelta > 30))) {
+        return res.status(400).json({ error: "Invalid playback time" });
+      }
+      const delta = watchedSecondsDelta || 0;
+      const percentage = Math.min(100, (currentTime / duration) * 100);
 
       // ── Explicit reset: currentTime=0 means "mark as unwatched / reset progress"
       if (currentTime === 0 && episodeId) {
-        await prismadb.watchProgress.deleteMany({
+        await prismadb.watchProgress.updateMany({
           where: profileId
             ? { profileId, episodeId }
             : { userId: currentUser.id, episodeId },
+          data: { currentTime: 0, percentage: 0 },
         });
         return res.status(200).json({ reset: true });
       }
@@ -86,13 +93,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         duration,
         percentage,
       };
+      const updateData = { ...baseData, watchedSeconds: { increment: delta } };
+      const createData = { ...baseData, watchedSeconds: delta };
 
       if (profileId) {
         if (movieId) {
           await prismadb.watchProgress.upsert({
             where: { profileId_movieId: { profileId, movieId } },
-            update: { ...baseData },
-            create: { profileId, userId: null, ...baseData },
+            update: updateData,
+            create: { profileId, userId: null, ...createData },
           });
         } else if (episodeId) {
           // No compound unique for profileId+episodeId in schema — use updateMany/create pattern
@@ -102,11 +111,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (existing) {
             await prismadb.watchProgress.update({
               where: { id: existing.id },
-              data: baseData,
+              data: updateData,
             });
           } else {
             await prismadb.watchProgress.create({
-              data: { profileId, userId: null, ...baseData },
+              data: { profileId, userId: null, ...createData },
             });
           }
         }
@@ -115,8 +124,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (movieId) {
           await prismadb.watchProgress.upsert({
             where: { userId_movieId: { userId: uid, movieId } },
-            update: { ...baseData },
-            create: { userId: uid, profileId: null, ...baseData },
+            update: updateData,
+            create: { userId: uid, profileId: null, ...createData },
           });
         } else if (episodeId) {
           const existing = await prismadb.watchProgress.findFirst({
@@ -125,11 +134,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (existing) {
             await prismadb.watchProgress.update({
               where: { id: existing.id },
-              data: baseData,
+              data: updateData,
             });
           } else {
             await prismadb.watchProgress.create({
-              data: { userId: uid, profileId: null, ...baseData },
+              data: { userId: uid, profileId: null, ...createData },
             });
           }
         }

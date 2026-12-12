@@ -7,7 +7,6 @@ import MovieList from "@/components/MovieList";
 import Navbar from "@/components/Navbar";
 import useFavourites from "@/hooks/useFavourites";
 import useModelInfo from "@/hooks/useModelInfo";
-import useMovieList from "@/hooks/useMovieList";
 import useSeriesList from "@/hooks/useSeriesList";
 import SeriesList from "@/components/SeriesList";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
@@ -21,6 +20,9 @@ import { useRouter } from "next/router";
 import { visitedPaths } from "@/hooks/useInView";
 import LandingPage from "@/components/LandingPage";
 import Footer from "@/components/Footer";
+import TrendingList from "@/components/TrendingList";
+import useSWR from "swr";
+import fetcher from "@/lib/fetcher";
 
 export async function getServerSideProps(context: any) {
   const session = await getServerSession(context.req, context.res, authOptions);
@@ -35,8 +37,8 @@ export async function getServerSideProps(context: any) {
 function HomeDashboard() {
   const router = useRouter();
   const hasVisited = visitedPaths.has(router.pathname);
-  const { data: movies = [], isLoading } = useMovieList();
   const { data: seriesList = [], isLoading: isSeriesLoading } = useSeriesList();
+  const { data: trending = [], isLoading: isTrendingLoading } = useSWR("/api/trending", fetcher);
   const { profile } = useSelectionStore();
   const { data: regions = [], isLoading: isRegionsLoading } = useRegions();
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -115,10 +117,10 @@ function HomeDashboard() {
         )}
 
         {/* Trending Now */}
-        {isLoading ? (
+        {isTrendingLoading ? (
           <SkelletonWrapper title="Trending Now" />
         ) : (
-          <MovieList title="Trending Now" data={movies} />
+          <TrendingList data={trending} />
         )}
 
         {/* Favourites */}

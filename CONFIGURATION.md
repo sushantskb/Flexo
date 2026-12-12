@@ -1,0 +1,24 @@
+# Configuration from Flexo-admin
+
+`npm run dev`, `npm run build`, and `npm run lint` first run
+`scripts/prepare-config.mjs`. It generates `prisma/schema.prisma` from the
+sibling `../Flexo-admin` checkout. If that checkout is absent, it fetches the
+`admin` branch from `origin`. Make schema edits in `Flexo-admin` and publish
+that branch before a standalone build of this project.
+
+For local configuration, edit shared values in `../Flexo-admin/.env`. Keep
+app-specific values in `.env.app.local`. The generated `.env` here is replaced
+on the next sync. The first sync migrates differing values from an existing
+app `.env` into `.env.app.local`; both files are ignored by Git.
+
+Run `npm run config:sync` after editing either local env file, or start/build
+the app. In hosting, set environment variables in the deployment settings;
+the local `.env` files are ignored and unavailable there. Set `NEXTAUTH_URL`
+for this app's actual origin.
+
+Trending uses actual playback seconds recorded after this feature is deployed.
+By default, a viewer must watch a title for at least 15 minutes and a title
+must have at least one total hour to appear. Set `TRENDING_MIN_VIEWER_MINUTES`
+and `TRENDING_MIN_TOTAL_HOURS` in the app environment to change those limits.
+Watch time before this counter was added cannot be reconstructed from saved
+playback positions.

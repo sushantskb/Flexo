@@ -12,6 +12,7 @@ import MovieHero, { ResumeInfo } from "@/components/MovieHero";
 import MovieDetailSections from "@/components/MovieDetailSections";
 import { MovieDetails, MovieExtra } from "@/lib/movieDetails";
 import { MediaPlayer, MediaProvider, MediaPlayerInstance, useMediaStore } from "@vidstack/react";
+import usePlaybackWatchTime from "@/hooks/usePlaybackWatchTime";
 
 // Modern custom SVGs for 30s Rewind/Forward
 const Rewind30Icon = ({ className = "w-10 h-10" }: { className?: string }) => (
@@ -128,6 +129,7 @@ const Movie = () => {
   const playerRef = useRef<MediaPlayerInstance>(null);
   const hasSeekedRef = useRef(false);
   const nextTriggeredRef = useRef(false);
+  const watchTime = usePlaybackWatchTime();
 
   const [activeSource, setActiveSource] = useState<"movie" | "trailer" | "clip" | null>(null);
   const [activeClip, setActiveClip] = useState<MovieExtra | null>(null);
@@ -141,6 +143,7 @@ const Movie = () => {
   useEffect(() => {
     hasSeekedRef.current = false;
     nextTriggeredRef.current = false;
+    watchTime.resetPosition();
     setShowUpNext(false);
   }, [activeSource, movieId]);
 
@@ -167,6 +170,7 @@ const Movie = () => {
     const ct = playerRef.current.currentTime;
     const dur = playerRef.current.duration;
     if (ct < 3 || !dur) return;
+    const watchedSecondsDelta = watchTime.takePending();
     try {
       await axios.post("/api/watch-progress", {
         profileId: profile?.id || null,
@@ -176,10 +180,11 @@ const Movie = () => {
         thumbnailUrl: data.thumbnailUrl,
         currentTime: ct,
         duration: dur,
+        watchedSecondsDelta,
       });
       setResume({ currentTime: ct, duration: dur, percentage: (ct / dur) * 100 });
-    } catch {}
-  }, [movieId, data, profile?.id]);
+    } catch { watchTime.restorePending(watchedSecondsDelta); }
+  }, [movieId, data, profile?.id, watchTime.takePending, watchTime.restorePending]);
 
   // Periodic auto-save progress
   useEffect(() => {
@@ -197,6 +202,7 @@ const Movie = () => {
       const ct = playerRef.current.currentTime;
       const dur = playerRef.current.duration;
       if (ct < 3 || !dur) return;
+      const watchedSecondsDelta = watchTime.takePending();
 
       const body = {
         profileId: profile?.id || null,
@@ -206,6 +212,7 @@ const Movie = () => {
         thumbnailUrl: data.thumbnailUrl,
         currentTime: ct,
         duration: dur,
+        watchedSecondsDelta,
       };
 
       fetch("/api/watch-progress", {
@@ -215,7 +222,7 @@ const Movie = () => {
         },
         body: JSON.stringify(body),
         keepalive: true,
-      }).catch(() => {});
+      }).catch(() => watchTime.restorePending(watchedSecondsDelta));
     };
 
     const handleVisibilityChange = () => {
@@ -235,7 +242,7 @@ const Movie = () => {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [activeSource, movieId, data, profile?.id]);
+  }, [activeSource, movieId, data, profile?.id, watchTime.takePending, watchTime.restorePending]);
 
   // Seek to resume time on canplay
   const resumeTime = resume?.currentTime ?? 0;
@@ -249,6 +256,9 @@ const Movie = () => {
 
   // Show "Up Next" card at last 60 seconds
   const handleTimeUpdate = useCallback(() => {
+    if (playerRef.current && activeSource === "movie") {
+      watchTime.onTimeUpdate(playerRef.current.currentTime, !playerRef.current.paused);
+    }
     if (!playerRef.current || nextTriggeredRef.current || activeSource !== "movie") return;
     const { currentTime, duration } = playerRef.current;
     if (!duration || duration < 30) return;
@@ -257,7 +267,7 @@ const Movie = () => {
       nextTriggeredRef.current = true;
       setShowUpNext(true);
     }
-  }, [suggestedMovie, activeSource]);
+  }, [suggestedMovie, activeSource, watchTime.onTimeUpdate]);
 
   // On natural video end → navigate to next movie
   const handleEnded = useCallback(async () => {
@@ -347,6 +357,7 @@ const Movie = () => {
             className="w-full h-full"
             onCanPlay={handleCanPlay}
             onTimeUpdate={handleTimeUpdate}
+            onSeeked={watchTime.resetPosition}
             onEnded={handleEnded}
           >
             <MediaProvider />
