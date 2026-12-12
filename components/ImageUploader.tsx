@@ -25,7 +25,7 @@ export default function ImageUploader({ onSuccess }: ImageUploaderProps) {
 
   return (
     <div className="w-full">
-      <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer bg-[#1a1a1a] hover:bg-[#222] transition">
+      <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-fuchsia-400/25 rounded-xl cursor-pointer bg-fuchsia-400/5 hover:border-fuchsia-400/50 hover:bg-fuchsia-400/10 transition">
         <div className="flex flex-col items-center justify-center">
           <svg
             className="w-8 h-8 mb-2 text-gray-400"

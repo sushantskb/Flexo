@@ -337,14 +337,14 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   return (
     <div className="space-y-6 pt-4">
       {/* Target Season Selection */}
-      <div className="bg-[#1c1c1c] border border-zinc-800 rounded-lg p-5">
+      <div className="bg-[#121015] border border-white/10 rounded-xl p-5">
         <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-2 block">
-          Target Season Selection <span className="text-[#e50914]">*</span>
+          Target Season Selection <span className="text-[#d946ef]">*</span>
         </label>
         <select
           value={seasonSelection}
           onChange={(e) => setSeasonSelection(e.target.value)}
-          className="w-full md:w-80 bg-[#2b2b2b] hover:bg-[#333] border-b-2 border-transparent focus:border-[#e50914] px-4 py-3 rounded text-sm text-white outline-none cursor-pointer transition-all duration-200"
+          className="w-full md:w-80 bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none cursor-pointer transition-all duration-200"
         >
           <option value="new">Create New Season</option>
           {existingSeasons.map((s) => {
@@ -364,9 +364,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
       {/* Inputs Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Metadata Input */}
-        <div className="bg-[#181818] border border-zinc-800 rounded-lg p-6 space-y-4 shadow-xl">
-          <div className="flex items-center gap-2 border-b border-zinc-800/80 pb-3">
-            <span className="w-1 h-4 bg-[#e50914] rounded-full" />
+        <div className="bg-[#121015] border border-white/10 rounded-xl p-6 space-y-4 shadow-xl">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
             <h3 className="text-xs font-black text-white uppercase tracking-wider">
               1. Episode Metadata
             </h3>
@@ -376,9 +376,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
             Pasted list of episode definitions. Specify the episode identifier, title, and duration on each line. Separator dashes are cleaned automatically.
           </p>
 
-          <div className="bg-zinc-950 border border-zinc-850 p-3 rounded-md">
+          <div className="bg-zinc-950 border border-white/10 p-3 rounded-xl">
             <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-              <Info size={11} className="text-[#e50914]" /> Example Input Format:
+              <Info size={11} className="text-[#d946ef]" /> Example Input Format:
             </h4>
             <pre className="text-[10px] font-mono text-zinc-400 bg-black/45 p-2.5 rounded border border-zinc-855 select-all overflow-x-auto leading-relaxed">
 {`E01 Ryomen Sukuna 24m
@@ -392,15 +392,15 @@ E03 Girl of Steel 24m`}
               placeholder="Paste episode list here...&#10;E01 Episode Title 24m&#10;E02 Another Title 1h 5m"
               value={metadataText}
               onChange={(e) => setMetadataText(e.target.value)}
-              className="w-full bg-[#242424] hover:bg-[#2b2b2b] border border-zinc-800 focus:border-[#e50914] focus:ring-1 focus:ring-[#e50914] p-4 rounded text-sm text-white font-mono outline-none h-64 resize-none transition-all duration-200"
+              className="w-full bg-[#211b25] hover:bg-[#211b25] border border-white/10 focus:border-[#d946ef] focus:ring-1 focus:ring-[#d946ef] p-4 rounded text-sm text-white font-mono outline-none h-64 resize-none transition-all duration-200"
             />
           </div>
         </div>
 
         {/* Right: Video Files dropzone & List */}
-        <div className="bg-[#181818] border border-zinc-800 rounded-lg p-6 space-y-4 shadow-xl">
-          <div className="flex items-center gap-2 border-b border-zinc-800/80 pb-3">
-            <span className="w-1 h-4 bg-[#e50914] rounded-full" />
+        <div className="bg-[#121015] border border-white/10 rounded-xl p-6 space-y-4 shadow-xl">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
             <h3 className="text-xs font-black text-white uppercase tracking-wider">
               2. Video Files
             </h3>
@@ -416,13 +416,13 @@ E03 Girl of Steel 24m`}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer transition-all duration-250 min-h-36 text-center ${
+            className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all duration-250 min-h-36 text-center ${
               isDragging 
-                ? "border-[#e50914] bg-[#e50914]/10" 
-                : "border-zinc-700 hover:border-[#e50914] bg-zinc-950/40 hover:bg-zinc-950/80"
+                ? "border-[#d946ef] bg-[#d946ef]/10"
+                : "border-zinc-700 hover:border-[#d946ef] bg-zinc-950/40 hover:bg-zinc-950/80"
             }`}
           >
-            <Upload size={32} className={`mb-3 transition-colors ${isDragging ? "text-[#e50914] animate-bounce" : "text-zinc-500 hover:text-white"}`} />
+            <Upload size={32} className={`mb-3 transition-colors ${isDragging ? "text-[#d946ef] animate-bounce" : "text-zinc-500 hover:text-white"}`} />
             <p className="text-sm font-semibold text-zinc-300">Drag & Drop video files here</p>
             <p className="text-xs text-zinc-500 mt-1">or click to browse local files</p>
             <input
@@ -446,7 +446,7 @@ E03 Girl of Steel 24m`}
                 return (
                   <div 
                     key={fileState.id}
-                    className="flex flex-col bg-zinc-900 border border-zinc-850 px-4 py-3 rounded text-xs gap-1.5"
+                    className="flex flex-col bg-zinc-900 border border-white/10 px-4 py-3 rounded text-xs gap-1.5"
                   >
                     <div className="flex items-center gap-3">
                       <FileVideo size={16} className={fileState.status === 'done' ? 'text-[#46d369]' : 'text-zinc-500'} />
@@ -454,7 +454,7 @@ E03 Girl of Steel 24m`}
                         {fileState.name}
                       </span>
                       {fileState.normalizedIdentifier && (
-                        <span className="bg-[#e50914]/15 border border-[#e50914]/30 text-[#e50914] text-[9px] px-1.5 py-0.5 rounded font-black tracking-wider uppercase">
+                        <span className="bg-[#d946ef]/15 border border-[#d946ef]/30 text-[#d946ef] text-[9px] px-1.5 py-0.5 rounded font-black tracking-wider uppercase">
                           {fileState.normalizedIdentifier}
                         </span>
                       )}
@@ -472,7 +472,7 @@ E03 Girl of Steel 24m`}
                       <button
                         onClick={() => removeFile(fileState.id)}
                         disabled={saving}
-                        className="text-zinc-500 hover:text-[#e50914] flex-shrink-0 disabled:opacity-30"
+                        className="text-zinc-500 hover:text-[#d946ef] flex-shrink-0 disabled:opacity-30"
                       >
                         <X size={14} />
                       </button>
@@ -483,7 +483,7 @@ E03 Girl of Steel 24m`}
                       <div className="flex items-center gap-2">
                         <div className="flex-1 bg-zinc-800 rounded-full h-1 overflow-hidden">
                           <div
-                            className="bg-[#e50914] h-full rounded-full transition-all duration-300"
+                            className="bg-[#d946ef] h-full rounded-full transition-all duration-300"
                             style={{ width: `${fileState.progress}%` }}
                           />
                         </div>
@@ -498,7 +498,7 @@ E03 Girl of Steel 24m`}
                       </span>
                     )}
                     {fileState.status === "error" && (
-                      <span className="text-[#e50914] font-bold text-[9px] uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                      <span className="text-[#d946ef] font-bold text-[9px] uppercase tracking-wider flex items-center gap-1 mt-0.5">
                         <XCircle size={10} /> {fileState.errorMsg || "Upload Failed"}
                       </span>
                     )}
@@ -511,25 +511,25 @@ E03 Girl of Steel 24m`}
       </div>
 
       {/* Reactive Match Preview Card */}
-      <div className="bg-[#181818] border border-zinc-800 rounded-lg p-6 shadow-xl space-y-4">
-        <div className="flex items-center gap-2 border-b border-zinc-800/80 pb-3">
-          <span className="w-1 h-4 bg-[#e50914] rounded-full" />
+      <div className="bg-[#121015] border border-white/10 rounded-xl p-6 shadow-xl space-y-4">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+          <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
           <h3 className="text-xs font-black text-white uppercase tracking-wider">
             3. Reactive Matching Preview
           </h3>
         </div>
 
         {matchData.matched.length === 0 ? (
-          <div className="text-center py-10 text-zinc-500 border border-dashed border-zinc-850 rounded">
+          <div className="text-center py-10 text-zinc-500 border border-dashed border-white/10 rounded">
             <FolderOpen size={24} className="mx-auto mb-2 text-zinc-650" />
             <p className="text-xs font-semibold">Ready to Match</p>
             <p className="text-[10px] text-zinc-650 mt-1 uppercase">Pasted metadata and dropped video files will align here automatically.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto border border-zinc-850 rounded-lg bg-zinc-950/60">
+          <div className="overflow-x-auto border border-white/10 rounded-xl bg-zinc-950/60">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-800 text-zinc-400 font-bold bg-[#141414]">
+                <tr className="border-b border-white/10 text-zinc-400 font-bold bg-[#141414]">
                   <th className="px-5 py-3.5 w-16">ID</th>
                   <th className="px-5 py-3.5">Episode Title</th>
                   <th className="px-5 py-3.5 w-20">Duration</th>
@@ -558,7 +558,7 @@ E03 Girl of Steel 24m`}
                         {hasMatch ? (
                           <span className="text-zinc-300">{m.file!.name}</span>
                         ) : (
-                          <span className="text-[#e50914] font-semibold tracking-wide">
+                          <span className="text-[#d946ef] font-semibold tracking-wide">
                             ⚠️ Missing video file (unmatched)
                           </span>
                         )}
@@ -570,12 +570,12 @@ E03 Girl of Steel 24m`}
                               <CheckCircle2 size={12} /> Ready
                             </span>
                           ) : m.file!.status === "error" ? (
-                            <span className="text-[#e50914] font-extrabold flex items-center gap-1 uppercase text-[10px]">
+                            <span className="text-[#d946ef] font-extrabold flex items-center gap-1 uppercase text-[10px]">
                               <XCircle size={12} /> Failed
                             </span>
                           ) : (
-                            <span className="text-[#e50914] font-extrabold flex items-center gap-1.5 uppercase text-[10px] animate-pulse">
-                              <Loader2 size={12} className="animate-spin text-[#e50914]" /> Uploading
+                            <span className="text-[#d946ef] font-extrabold flex items-center gap-1.5 uppercase text-[10px] animate-pulse">
+                              <Loader2 size={12} className="animate-spin text-[#d946ef]" /> Uploading
                             </span>
                           )
                         ) : (
@@ -594,7 +594,7 @@ E03 Girl of Steel 24m`}
 
         {/* Unmatched Files Alert */}
         {matchData.unmatchedFiles.length > 0 && (
-          <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 p-4 rounded-md text-xs space-y-2">
+          <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 p-4 rounded-xl text-xs space-y-2">
             <h4 className="font-extrabold uppercase tracking-wider flex items-center gap-2">
               ⚠️ The following selected files do not match any episode line in your text input:
             </h4>
@@ -622,7 +622,7 @@ E03 Girl of Steel 24m`}
           className={`flex items-center gap-2.5 px-4 py-3.5 rounded text-sm font-semibold border ${
             saveResult.ok
               ? "bg-[#46d369]/10 border-[#46d369]/30 text-[#46d369]"
-              : "bg-red-500/10 border-red-500/30 text-[#e50914]"
+              : "bg-red-500/10 border-red-500/30 text-[#d946ef]"
           }`}
         >
           {saveResult.ok ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
@@ -631,7 +631,7 @@ E03 Girl of Steel 24m`}
       )}
 
       {hasUnmatchedLines && (
-        <div className="bg-red-500/10 border border-red-500/20 text-[#e50914] p-4 rounded-md text-xs font-bold leading-normal">
+        <div className="bg-red-500/10 border border-red-500/20 text-[#d946ef] p-4 rounded-xl text-xs font-bold leading-normal">
           Some parsed episode lines are missing matching video files. Make sure to upload the matching videos before saving.
         </div>
       )}
@@ -639,7 +639,7 @@ E03 Girl of Steel 24m`}
       <button
         onClick={handleSave}
         disabled={!allDone || saving || anyUploading}
-        className="w-full bg-[#e50914] hover:bg-[#b81d24] disabled:bg-zinc-855 disabled:text-zinc-650 disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 flex items-center justify-center gap-2 shadow-lg hover:shadow-[#e50914]/10"
+        className="w-full bg-[#d946ef] hover:bg-[#b81d24] disabled:bg-zinc-855 disabled:text-zinc-650 disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 flex items-center justify-center gap-2 shadow-lg hover:shadow-[#d946ef]/10"
       >
         {saving ? (
           <>

@@ -180,19 +180,19 @@ export default function AdminSeriesPage() {
   };
 
   const inputCls =
-    "w-full bg-[#2a2a2a] hover:bg-[#333] border-b-2 border-transparent focus:border-[#e50914] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200";
+    "w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200";
   const labelCls = "text-[10px] font-bold uppercase tracking-wider text-zinc-400";
 
   return (
-    <div className="min-h-screen bg-[#141414] text-white px-6 py-10 font-sans">
+    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10 font-sans">
       <div className="max-w-4xl mx-auto">
 
         {/* Header */}
-        <div className="flex items-center gap-4 mb-10 border-b border-zinc-800/80 pb-6">
+        <div className="flex items-center gap-4 mb-10 border-b border-white/10 pb-6">
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#181818] border border-zinc-800 hover:border-[#e50914] text-white hover:text-[#e50914] transition-all flex-shrink-0 shadow-md"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#121015] border border-white/10 hover:border-[#d946ef] text-white hover:text-[#d946ef] transition-all flex-shrink-0 shadow-md"
           >
             <AiOutlineArrowLeft size={18} />
           </button>
@@ -207,10 +207,10 @@ export default function AdminSeriesPage() {
         <form onSubmit={handleSaveProgress} className="space-y-6">
 
           {/* Series Info Card */}
-          <div className="bg-[#181818] rounded-md border border-zinc-800/80 p-8 space-y-6 shadow-xl shadow-black/40">
+          <div className="bg-[#121015] rounded-xl border border-white/10 p-8 space-y-6 shadow-xl shadow-black/40">
             <div className="flex items-center gap-2">
-              <span className="w-1.5 h-6 bg-[#e50914] rounded-full" />
-              <h2 className="text-[#e50914] font-black uppercase text-xs tracking-[0.2em]">Series Info</h2>
+              <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
+              <h2 className="text-[#d946ef] font-black uppercase text-xs tracking-[0.2em]">Series Info</h2>
             </div>
 
             <div className="space-y-1.5">
@@ -259,7 +259,7 @@ export default function AdminSeriesPage() {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-zinc-800/60 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className={`${labelCls} block`}>Series Trailer</label>
                 <VideoUploader onSuccess={(id) => setForm({ ...form, trailerId: id })} />
@@ -270,7 +270,7 @@ export default function AdminSeriesPage() {
               <div className="space-y-2">
                 <label className={`${labelCls} block`}>Series Thumbnail</label>
                 {form.thumbnailUrl && (
-                  <div className="relative rounded overflow-hidden aspect-video border border-zinc-800 w-full max-h-36 bg-zinc-950">
+                  <div className="relative rounded overflow-hidden aspect-video border border-white/10 w-full max-h-36 bg-zinc-950">
                     <img src={form.thumbnailUrl} alt="thumb" className="w-full h-full object-cover" />
                   </div>
                 )}
@@ -283,19 +283,19 @@ export default function AdminSeriesPage() {
           </div>
 
           {/* Seasons & Episodes */}
-          <div className="bg-[#181818] rounded-md border border-zinc-800/80 p-8 shadow-xl shadow-black/40 space-y-6">
-            <div className="flex items-center justify-between border-b border-zinc-800/60 pb-4">
+          <div className="bg-[#121015] rounded-xl border border-white/10 p-8 shadow-xl shadow-black/40 space-y-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-6 bg-[#e50914] rounded-full" />
-                  <h2 className="text-[#e50914] font-black uppercase text-xs tracking-[0.2em]">Seasons &amp; Episodes</h2>
+                  <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
+                  <h2 className="text-[#d946ef] font-black uppercase text-xs tracking-[0.2em]">Seasons &amp; Episodes</h2>
                 </div>
-                <div className="flex gap-1 bg-[#2a2a2a] p-1 rounded border border-zinc-700">
+                <div className="flex gap-1 bg-[#211b25] p-1 rounded border border-zinc-700">
                   <button
                     type="button"
                     onClick={() => setActiveTab("manual")}
                     className={`px-4 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-all ${
-                      activeTab === "manual" ? "bg-[#e50914] text-white" : "text-zinc-400 hover:text-white"
+                      activeTab === "manual" ? "bg-[#d946ef] text-white" : "text-zinc-400 hover:text-white"
                     }`}
                   >
                     Manual
@@ -304,7 +304,7 @@ export default function AdminSeriesPage() {
                     type="button"
                     onClick={() => setActiveTab("bulk")}
                     className={`px-4 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-all ${
-                      activeTab === "bulk" ? "bg-[#e50914] text-white" : "text-zinc-400 hover:text-white"
+                      activeTab === "bulk" ? "bg-[#d946ef] text-white" : "text-zinc-400 hover:text-white"
                     }`}
                   >
                     Bulk Upload
@@ -315,7 +315,7 @@ export default function AdminSeriesPage() {
                 <button
                   type="button"
                   onClick={addSeason}
-                  className="flex items-center gap-1.5 bg-[#2a2a2a] hover:bg-[#333] border border-zinc-700 hover:border-[#e50914] text-white hover:text-[#e50914] px-4 py-2 rounded text-xs uppercase tracking-wider font-bold transition-all"
+                  className="flex items-center gap-1.5 bg-[#211b25] hover:bg-[#333] border border-zinc-700 hover:border-[#d946ef] text-white hover:text-[#d946ef] px-4 py-2 rounded text-xs uppercase tracking-wider font-bold transition-all"
                 >
                   <Plus size={13} /> Add Season
                 </button>
@@ -325,13 +325,13 @@ export default function AdminSeriesPage() {
             {activeTab === "manual" ? (
               <div className="space-y-6">
                 {seasons.map((season, sIdx) => (
-                  <div key={sIdx} className="bg-[#141414] rounded border border-zinc-800/60 p-6">
+                  <div key={sIdx} className="bg-[#050505] rounded border border-white/10 p-6">
                     <h3 className="text-sm font-black uppercase tracking-widest text-zinc-300 mb-5">
                       Season {season.number}
                     </h3>
                     <div className="space-y-4">
                       {season.episodes.map((episode, eIdx) => (
-                        <div key={eIdx} className="bg-[#1e1e1e] p-5 rounded border border-zinc-800/60">
+                        <div key={eIdx} className="bg-[#1b1620] p-5 rounded border border-white/10">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-4">
                             Episode {episode.number}
                           </p>
@@ -384,7 +384,7 @@ export default function AdminSeriesPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 bg-[#2a2a2a] hover:bg-[#333] border border-zinc-700 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150"
+              className="flex items-center gap-2 bg-[#211b25] hover:bg-[#333] border border-zinc-700 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150"
             >
               {isSubmitting ? (
                 <><Loader2 size={15} className="animate-spin" /> Saving...</>
@@ -396,7 +396,7 @@ export default function AdminSeriesPage() {
               type="button"
               onClick={handlePublish}
               disabled={isPublishing || !seriesData}
-              className="flex items-center gap-2 bg-[#e50914] hover:bg-[#b81d24] disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 shadow-lg"
+              className="flex items-center gap-2 bg-[#d946ef] hover:bg-[#b32bd5] disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 shadow-lg"
             >
               {isPublishing ? (
                 <><Loader2 size={15} className="animate-spin" /> Publishing...</>

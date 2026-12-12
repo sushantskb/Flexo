@@ -80,20 +80,22 @@ const Auth = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#0a0a0a]">
+    <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#050505] px-4 py-10">
+      <div className="absolute inset-0 bg-[url('/images/landing/landing_page_hero.png')] bg-cover bg-center opacity-40" />
+      <div className="absolute inset-0 bg-black/75" />
       {/* Animated background orbs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div
           className="absolute -top-40 -left-40 w-96 h-96 rounded-full opacity-20 blur-3xl"
           style={{
-            background: "radial-gradient(circle, #E50914 0%, transparent 70%)",
+            background: "radial-gradient(circle, #c13dff 0%, transparent 70%)",
             animation: "pulse 6s ease-in-out infinite",
           }}
         />
         <div
           className="absolute -bottom-40 -right-40 w-96 h-96 rounded-full opacity-15 blur-3xl"
           style={{
-            background: "radial-gradient(circle, #E50914 0%, transparent 70%)",
+            background: "radial-gradient(circle, #ff4d8d 0%, transparent 70%)",
             animation: "pulse 8s ease-in-out infinite reverse",
           }}
         />
@@ -101,7 +103,7 @@ const Auth = () => {
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-5 blur-3xl"
           style={{
             background:
-              "radial-gradient(circle, #ff4444 0%, transparent 70%)",
+              "radial-gradient(circle, #4f7bff 0%, transparent 70%)",
           }}
         />
       </div>
@@ -117,34 +119,29 @@ const Auth = () => {
       />
 
       {/* Card */}
-      <div className="relative z-10 w-full max-w-md mx-4">
+      <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <h1
-            className="text-5xl font-extrabold tracking-tighter cursor-pointer select-none"
-            style={{ color: "#E50914" }}
-          >
-            NETFLIX
-          </h1>
-          <p className="text-zinc-500 text-sm mt-1 tracking-widest uppercase font-medium">
-            Admin Portal
-          </p>
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="flex h-16 w-48 items-center justify-center overflow-hidden">
+            <img src="/logo_transparent.png" alt="Flixo" className="h-48 w-48 max-w-none object-contain" />
+          </div>
+          <p className="-mt-1 text-xs font-bold uppercase tracking-[0.3em] text-fuchsia-200">Studio access</p>
         </div>
 
         {/* Glass card */}
         <div
-          className="rounded-2xl p-8"
+          className="rounded-[2rem] p-8 sm:p-10"
           style={{
-            background: "rgba(20, 20, 20, 0.85)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: "rgba(29, 21, 22, 0.82)",
+            border: "1px solid rgba(255,255,255,0.12)",
             backdropFilter: "blur(20px)",
             boxShadow:
-              "0 25px 50px rgba(0,0,0,0.6), 0 0 0 1px rgba(229,9,20,0.05)",
+              "0 25px 50px rgba(0,0,0,0.6), 0 0 60px rgba(193,61,255,0.08)",
           }}
         >
           <h2 className="text-white text-2xl font-bold mb-1">Welcome back</h2>
-          <p className="text-zinc-500 text-sm mb-7">
-            Sign in to your admin account
+          <p className="text-[#a28d90] text-sm mb-7">
+            Sign in to manage the Flixo catalogue
           </p>
 
           {/* Error banner */}
@@ -184,23 +181,23 @@ const Auth = () => {
           <button
             onClick={login}
             disabled={isLoading || !email || !password}
-            className="w-full mt-6 py-3 rounded-lg font-semibold text-white text-sm tracking-wide transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full mt-6 py-3.5 rounded-xl font-bold text-white text-sm tracking-wide transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
               background: isLoading
-                ? "rgba(229, 9, 20, 0.7)"
-                : "linear-gradient(135deg, #E50914 0%, #c4070f 100%)",
+                ? "rgba(193, 61, 255, 0.7)"
+                : "linear-gradient(135deg, #c13dff 0%, #ff4d8d 100%)",
               boxShadow: isLoading
                 ? "none"
-                : "0 4px 15px rgba(229, 9, 20, 0.3)",
+                : "0 4px 18px rgba(193, 61, 255, 0.28)",
             }}
             onMouseEnter={(e) => {
               if (!isLoading)
                 (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                  "0 6px 20px rgba(229, 9, 20, 0.5)";
+                  "0 6px 24px rgba(193, 61, 255, 0.45)";
             }}
             onMouseLeave={(e) => {
               (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                "0 4px 15px rgba(229, 9, 20, 0.3)";
+                "0 4px 18px rgba(193, 61, 255, 0.28)";
             }}
           >
             {isLoading ? (
@@ -244,7 +241,7 @@ const Auth = () => {
           <div className="flex gap-3">
             <button
               onClick={() => signIn("google", { callbackUrl: "/admin" })}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium text-zinc-300 transition-all duration-200"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-zinc-300 transition-all duration-200"
               style={{
                 background: "rgba(255,255,255,0.05)",
                 border: "1px solid rgba(255,255,255,0.1)",
@@ -263,7 +260,7 @@ const Auth = () => {
             </button>
             <button
               onClick={() => signIn("github", { callbackUrl: "/admin" })}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium text-zinc-300 transition-all duration-200"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-zinc-300 transition-all duration-200"
               style={{
                 background: "rgba(255,255,255,0.05)",
                 border: "1px solid rgba(255,255,255,0.1)",

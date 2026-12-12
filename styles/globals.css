@@ -2,8 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --primary: #e50914;
+  --secondary: #8a2be2;
+  --neutral: #050505;
+}
+
 body {
-  @apply bg-zinc-900 h-full overflow-x-hidden;
+  background: var(--neutral);
+  @apply h-full overflow-x-hidden;
 }
 
 #__next {
@@ -14,15 +21,44 @@ html {
   @apply h-full;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   PLYR LAYOUT — Netflix Red Theme Overrides
-   ═══════════════════════════════════════════════════════════════════════════ */
-:root,
-media-player {
-  --plyr-color-main: #e50914 !important;
-  --plyr-video-control-color-hover: #e50914 !important;
-  --plyr-video-control-background-hover: rgba(229, 9, 20, 0.15) !important;
-  --plyr-focus-visible-color: #e50914 !important;
+.admin-page {
+  background: radial-gradient(circle at 85% 0%, rgba(138, 43, 226, 0.11), transparent 30%),
+    radial-gradient(circle at 0% 60%, rgba(236, 72, 153, 0.065), transparent 35%),
+    #050505;
+}
+
+.admin-page input:not([type="file"]):not([type="checkbox"]),
+.admin-page textarea,
+.admin-page select {
+  border-radius: 0.75rem;
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: #1b1720;
+  color: #fff;
+}
+
+.admin-page input::placeholder,
+.admin-page textarea::placeholder {
+  color: #88818f;
+}
+
+.admin-page input:focus,
+.admin-page textarea:focus,
+.admin-page select:focus {
+  border-color: rgba(217, 70, 239, 0.75);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 70, 239, 0.12);
+}
+
+.admin-page select option {
+  background-color: #1b1720;
+}
+
+.admin-page button:focus-visible,
+.admin-nav button:focus-visible,
+.admin-nav a:focus-visible,
+.admin-page a:focus-visible {
+  outline: 2px solid #e879f9;
+  outline-offset: 3px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

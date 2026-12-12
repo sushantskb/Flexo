@@ -47,7 +47,7 @@ export default function ManageSeriesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#141414] text-white px-6 py-10">
+    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-10">
@@ -100,7 +100,7 @@ export default function ManageSeriesPage() {
               return (
                 <div
                   key={series.id}
-                  className="bg-[#1a1a1a] rounded-xl border border-zinc-800 overflow-hidden hover:border-zinc-600 transition group"
+                  className="bg-[#1a1a1a] rounded-xl border border-white/10 overflow-hidden hover:border-zinc-600 transition group"
                 >
                   {/* Thumbnail */}
                   <div className="relative h-44 bg-zinc-900">

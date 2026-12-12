@@ -50,13 +50,13 @@ export default function VideoUploader({ onSuccess }: VideoUploaderProps) {
 
   return (
     <div className="w-full">
-      <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer bg-[#1a1a1a] hover:bg-[#222]">
+      <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-fuchsia-400/25 rounded-xl cursor-pointer bg-fuchsia-400/5 hover:border-fuchsia-400/50 hover:bg-fuchsia-400/10 transition">
         <p className="text-sm text-gray-400">{status || "Click to upload video"}</p>
         <input type="file" accept="video/*" onChange={handleFileUpload} className="hidden" />
       </label>
       {progress > 0 && (
         <div className="mt-2 h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
-          <div className="bg-red-600 h-full transition-all" style={{ width: `${progress}%` }} />
+          <div className="bg-gradient-to-r from-fuchsia-500 to-pink-500 h-full transition-all" style={{ width: `${progress}%` }} />
         </div>
       )}
     </div>
