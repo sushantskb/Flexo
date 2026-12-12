@@ -17,3 +17,6 @@ Hosted builds cannot read this ignored `.env`. Configure secrets in each
 deployment's environment settings. `NEXTAUTH_URL` must match each deployment's
 own URL; set it as an app-specific override when running both apps locally on
 different origins.
+
+The Vercel CLI project is `flixo-admin`. `.vercelignore` excludes local env
+files from source uploads; set production variables in Vercel.
