@@ -13,6 +13,10 @@ const appSchema = join(appDir, "prisma/schema.prisma");
 let schema;
 if (existsSync(adminSchema)) {
   schema = readFileSync(adminSchema, "utf8");
+} else if (!existsSync(join(appDir, ".git")) && existsSync(appSchema)) {
+  // Vercel CLI uploads the locally generated schema but not the sibling
+  // checkout or .git directory.
+  schema = readFileSync(appSchema, "utf8");
 } else {
   try {
     execFileSync("git", ["fetch", "--quiet", "origin", "admin:refs/remotes/origin/admin"], {

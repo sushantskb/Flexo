@@ -3,6 +3,7 @@ import type { AppProps } from "next/app";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/router";
 import { visitedPaths } from "@/hooks/useInView";
+import Head from "next/head";
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
@@ -23,5 +24,12 @@ export default function App({ Component, pageProps }: AppProps) {
     return () => router.events.off("routeChangeStart", markVisited);
   }, [router.events]);
 
-  return <Component {...pageProps} />;
+  return (
+    <>
+      <Head>
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+      </Head>
+      <Component {...pageProps} />
+    </>
+  );
 }

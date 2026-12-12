@@ -63,19 +63,19 @@ const Navbar = () => {
   return (
     <nav className="w-full fixed top-0 z-40">
       <div
-        className={`px-4 md:px-8 flex items-center gap-6 h-20 transition-all duration-500 ${
+        className={`px-4 md:px-8 flex items-center gap-3 md:gap-6 h-20 transition-all duration-500 ${
           showBackground
             ? "bg-black/80 backdrop-blur-xl border-b border-white/5"
             : "bg-gradient-to-b from-black/80 to-transparent"
         }`}
       >
         {/* LEFT: Logo + desktop nav */}
-        <div className="flex items-center gap-10">
-          <Link href="/">
+        <div className="flex items-center gap-3 md:gap-10">
+          <Link href="/" className="block h-20 w-28 sm:w-32 md:w-40 xl:w-44 shrink-0" aria-label="Flixo home">
             <img
               src="/logo_transparent.png"
               alt="Flixo"
-              className="h-12 md:h-14 w-auto object-contain cursor-pointer"
+              className="h-full w-full object-cover object-center cursor-pointer"
             />
           </Link>
 
