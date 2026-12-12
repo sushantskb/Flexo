@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
 import signHlsUrl from "@/lib/generateHSL";
+import { MetadataValidationError, movieMetadataData } from "@/lib/catalogueMetadataServer";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -38,6 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       const videoUrl = videoId ? await signHlsUrl(videoId) : undefined;
       const trailerUrl = trailerId ? await signHlsUrl(trailerId) : undefined;
+      const metadata = req.body.metadata !== undefined ? await movieMetadataData(req.body.metadata) : null;
 
       const updatedMovie = await prismadb.movie.update({
         where: { id: movieId },
@@ -50,6 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ...(genre && { genre }),
           ...(duration && { duration }),
           ...(regionId && { regionId }),
+          ...(metadata && metadata),
         },
       });
 
@@ -58,6 +61,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     return res.status(405).end();
   } catch (error) {
+    if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error(error);
     return res.status(500).json({ message: "Something went wrong" });
   }

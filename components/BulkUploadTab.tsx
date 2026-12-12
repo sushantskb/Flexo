@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as tus from "tus-js-client";
-import { 
-  Upload, 
-  X, 
-  CheckCircle2, 
-  XCircle, 
-  Loader2, 
-  Info, 
-  FileVideo, 
-  Save, 
+import {
+  Upload,
+  X,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  Info,
+  FileVideo,
+  Save,
   ArrowRight,
   RefreshCw,
   FolderOpen
@@ -67,19 +67,19 @@ function parseMetadataLine(line: string): ParsedLine {
   const trimmed = line.trim();
   const ob = "[";
   const cb = "]";
-  
+
   // 1. Extract identifier (e.g. E01, e1, etc.)
   const idRegex = new RegExp(ob + "eE" + cb + "(\\d+)");
   const idMatch = trimmed.match(idRegex);
   const identifier = idMatch ? idMatch[0] : null;
   const episodeNumber = idMatch ? parseInt(idMatch[1], 10) : null;
   const normalizedIdentifier = idMatch ? `E${episodeNumber}` : null;
-  
+
   // 2. Extract duration from end
   const durationRegex = new RegExp("(\\d+\\s*" + ob + "mhMH" + cb + "(?:\\s*\\d+\\s*" + ob + "mhMH" + cb + ")?)$");
   const durationMatch = trimmed.match(durationRegex);
   const duration = durationMatch ? durationMatch[1].trim() : "";
-  
+
   // 3. Extract title (remove identifier and duration)
   let title = trimmed;
   if (identifier) {
@@ -94,7 +94,7 @@ function parseMetadataLine(line: string): ParsedLine {
   const startRegex = new RegExp("^\\s*" + ob + "-:_|\\s" + cb + "+");
   const endRegex = new RegExp(ob + "-:_|\\s" + cb + "+\\s*$");
   title = title.replace(startRegex, "").replace(endRegex, "").trim();
-  
+
   return {
     raw: line,
     identifier,
@@ -136,10 +136,10 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   const startUpload = async (fileState: BulkFileState) => {
     if (fileState.status === "uploading" || fileState.status === "done") return;
 
-    updateFileState(fileState.id, { 
-      status: "authorizing", 
-      progress: 0, 
-      errorMsg: undefined 
+    updateFileState(fileState.id, {
+      status: "authorizing",
+      progress: 0,
+      errorMsg: undefined
     });
 
     try {
@@ -149,9 +149,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         headers: { "Content-Type": "application/json" },
       });
       if (!res.ok) throw new Error("Failed to get upload signature");
-      
+
       const { videoId, libraryId, expires, signature } = await res.json();
-      
+
       updateFileState(fileState.id, { status: "uploading", videoId });
 
       const upload = new tus.Upload(fileState.file, {
@@ -164,8 +164,8 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
           LibraryId: libraryId,
         },
         onProgress: (uploaded, total) => {
-          updateFileState(fileState.id, { 
-            progress: Math.round((uploaded / total) * 100) 
+          updateFileState(fileState.id, {
+            progress: Math.round((uploaded / total) * 100)
           });
         },
         onSuccess: () => {
@@ -173,9 +173,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         },
         onError: (err) => {
           console.error("Tus upload failed:", err);
-          updateFileState(fileState.id, { 
-            status: "error", 
-            errorMsg: "Upload failed. Try again." 
+          updateFileState(fileState.id, {
+            status: "error",
+            errorMsg: "Upload failed. Try again."
           });
         },
       });
@@ -184,9 +184,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
       upload.start();
     } catch (err: any) {
       console.error("Auth error:", err);
-      updateFileState(fileState.id, { 
-        status: "error", 
-        errorMsg: "Authorization failed." 
+      updateFileState(fileState.id, {
+        status: "error",
+        errorMsg: "Authorization failed."
       });
     }
   };
@@ -195,7 +195,7 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
     const newFiles: BulkFileState[] = Array.from(selectedFiles).map((file) => {
       const id = Math.random().toString(36).slice(2);
       const normalizedIdentifier = getNormalizedIdentifier(file.name);
-      
+
       const fileState: BulkFileState = {
         id,
         file,
@@ -205,7 +205,7 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         status: "idle",
         videoId: ""
       };
-      
+
       // Auto-start upload
       setTimeout(() => startUpload(fileState), 10);
       return fileState;
@@ -337,14 +337,14 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   return (
     <div className="space-y-6 pt-4">
       {/* Target Season Selection */}
-      <div className="bg-[#121015] border border-white/10 rounded-xl p-5">
-        <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-2 block">
-          Target Season Selection <span className="text-[#d946ef]">*</span>
+      <div className="admin-panel glass-surface border border-white/10 rounded-xl p-5">
+        <label className="text-xs font-medium   text-[#a1a1a6] mb-2 block">
+          Target Season Selection <span className="text-[#a1a1a6]">*</span>
         </label>
         <select
           value={seasonSelection}
           onChange={(e) => setSeasonSelection(e.target.value)}
-          className="w-full md:w-80 bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none cursor-pointer transition-all duration-200"
+          className="w-full md:w-80 glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-3 rounded text-sm text-white outline-none cursor-pointer transition-colors duration-200"
         >
           <option value="new">Create New Season</option>
           {existingSeasons.map((s) => {
@@ -356,7 +356,7 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
             );
           })}
         </select>
-        <p className="text-[10px] text-zinc-500 mt-2">
+        <p className="text-xs text-[#a1a1a6] mt-2">
           Select whether to ingest these episodes into a new season or choose an existing one.
         </p>
       </div>
@@ -364,23 +364,23 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
       {/* Inputs Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Metadata Input */}
-        <div className="bg-[#121015] border border-white/10 rounded-xl p-6 space-y-4 shadow-xl">
+        <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-            <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
-            <h3 className="text-xs font-black text-white uppercase tracking-wider">
+
+            <h3 className="text-xs font-medium text-white  ">
               1. Episode Metadata
             </h3>
           </div>
-          
-          <p className="text-xs text-zinc-400 leading-relaxed">
+
+          <p className="text-xs text-[#a1a1a6] leading-relaxed">
             Pasted list of episode definitions. Specify the episode identifier, title, and duration on each line. Separator dashes are cleaned automatically.
           </p>
 
           <div className="bg-zinc-950 border border-white/10 p-3 rounded-xl">
-            <h4 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-              <Info size={11} className="text-[#d946ef]" /> Example Input Format:
+            <h4 className="text-xs font-medium text-[#a1a1a6]   mb-1.5 flex items-center gap-1.5">
+              <Info size={11} className="text-[#a1a1a6]" /> Example Input Format:
             </h4>
-            <pre className="text-[10px] font-mono text-zinc-400 bg-black/45 p-2.5 rounded border border-zinc-855 select-all overflow-x-auto leading-relaxed">
+            <pre className="text-xs font-mono text-[#a1a1a6] bg-black/45 p-2.5 rounded border border-zinc-800 select-all overflow-x-auto leading-relaxed">
 {`E01 Ryomen Sukuna 24m
 E02 For Myself 23m
 E03 Girl of Steel 24m`}
@@ -392,21 +392,21 @@ E03 Girl of Steel 24m`}
               placeholder="Paste episode list here...&#10;E01 Episode Title 24m&#10;E02 Another Title 1h 5m"
               value={metadataText}
               onChange={(e) => setMetadataText(e.target.value)}
-              className="w-full bg-[#211b25] hover:bg-[#211b25] border border-white/10 focus:border-[#d946ef] focus:ring-1 focus:ring-[#d946ef] p-4 rounded text-sm text-white font-mono outline-none h-64 resize-none transition-all duration-200"
+              className="w-full glass-inset hover:bg-white/10 border border-white/10 focus:border-[#d571a8] focus:ring-1 focus:ring-[#d571a8] p-4 rounded text-sm text-white font-mono outline-none h-64 resize-none transition-colors duration-200"
             />
           </div>
         </div>
 
         {/* Right: Video Files dropzone & List */}
-        <div className="bg-[#121015] border border-white/10 rounded-xl p-6 space-y-4 shadow-xl">
+        <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-            <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
-            <h3 className="text-xs font-black text-white uppercase tracking-wider">
+
+            <h3 className="text-xs font-medium text-white  ">
               2. Video Files
             </h3>
           </div>
 
-          <p className="text-xs text-zinc-400 leading-relaxed">
+          <p className="text-xs text-[#a1a1a6] leading-relaxed">
             Select or drag all video files. Their filenames must include matching identifiers (e.g. <code>E01</code>) to link them with the metadata.
           </p>
 
@@ -416,15 +416,15 @@ E03 Girl of Steel 24m`}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all duration-250 min-h-36 text-center ${
-              isDragging 
-                ? "border-[#d946ef] bg-[#d946ef]/10"
-                : "border-zinc-700 hover:border-[#d946ef] bg-zinc-950/40 hover:bg-zinc-950/80"
+            className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-colors duration-250 min-h-36 text-center ${
+              isDragging
+                ? "border-white/20 bg-white/[0.06]"
+                : "border-zinc-700 hover:border-white/20 glass-inset hover:bg-white/10"
             }`}
           >
-            <Upload size={32} className={`mb-3 transition-colors ${isDragging ? "text-[#d946ef] animate-bounce" : "text-zinc-500 hover:text-white"}`} />
+            <Upload size={32} className={`mb-3 transition-colors ${isDragging ? "text-[#a1a1a6] animate-bounce" : "text-[#a1a1a6] hover:text-white"}`} />
             <p className="text-sm font-semibold text-zinc-300">Drag & Drop video files here</p>
-            <p className="text-xs text-zinc-500 mt-1">or click to browse local files</p>
+            <p className="text-xs text-[#a1a1a6] mt-1">or click to browse local files</p>
             <input
               ref={fileInputRef}
               type="file"
@@ -438,32 +438,32 @@ E03 Girl of Steel 24m`}
           {/* Selected Upload List */}
           {files.length > 0 && (
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-              <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">
+              <p className="text-xs font-medium text-[#a1a1a6]  ">
                 Selected Files ({files.length})
               </p>
               {files.map((fileState) => {
                 const isUploading = fileState.status === "authorizing" || fileState.status === "uploading";
                 return (
-                  <div 
+                  <div
                     key={fileState.id}
                     className="flex flex-col bg-zinc-900 border border-white/10 px-4 py-3 rounded text-xs gap-1.5"
                   >
                     <div className="flex items-center gap-3">
-                      <FileVideo size={16} className={fileState.status === 'done' ? 'text-[#46d369]' : 'text-zinc-500'} />
+                      <FileVideo size={16} className={fileState.status === 'done' ? 'text-[#46d369]' : 'text-[#a1a1a6]'} />
                       <span className="truncate flex-1 font-mono text-zinc-200 text-[11px]">
                         {fileState.name}
                       </span>
                       {fileState.normalizedIdentifier && (
-                        <span className="bg-[#d946ef]/15 border border-[#d946ef]/30 text-[#d946ef] text-[9px] px-1.5 py-0.5 rounded font-black tracking-wider uppercase">
+                        <span className="bg-white/[0.08] border border-white/10 text-[#a1a1a6] text-xs px-1.5 py-0.5 rounded font-medium  ">
                           {fileState.normalizedIdentifier}
                         </span>
                       )}
-                      
+
                       {/* Action buttons */}
                       {fileState.status === "error" && (
                         <button
                           onClick={() => retryUpload(fileState.id)}
-                          className="text-zinc-400 hover:text-white flex-shrink-0"
+                          className="text-[#a1a1a6] hover:text-white flex-shrink-0"
                           title="Retry upload"
                         >
                           <RefreshCw size={13} className="hover:animate-spin" />
@@ -472,7 +472,7 @@ E03 Girl of Steel 24m`}
                       <button
                         onClick={() => removeFile(fileState.id)}
                         disabled={saving}
-                        className="text-zinc-500 hover:text-[#d946ef] flex-shrink-0 disabled:opacity-30"
+                        className="text-[#a1a1a6] hover:text-[#a1a1a6] flex-shrink-0 disabled:opacity-30"
                       >
                         <X size={14} />
                       </button>
@@ -483,22 +483,22 @@ E03 Girl of Steel 24m`}
                       <div className="flex items-center gap-2">
                         <div className="flex-1 bg-zinc-800 rounded-full h-1 overflow-hidden">
                           <div
-                            className="bg-[#d946ef] h-full rounded-full transition-all duration-300"
+                            className="bg-[#d571a8] h-full rounded-full transition-colors duration-300"
                             style={{ width: `${fileState.progress}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-zinc-500 font-bold tracking-tighter w-7 text-right">
+                        <span className="text-xs text-[#a1a1a6] font-medium tracking-tighter w-7 text-right">
                           {fileState.progress}%
                         </span>
                       </div>
                     )}
                     {fileState.status === "done" && (
-                      <span className="text-[#46d369] font-bold text-[9px] uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                      <span className="text-[#46d369] font-medium text-xs   flex items-center gap-1 mt-0.5">
                         <CheckCircle2 size={10} /> Upload Complete
                       </span>
                     )}
                     {fileState.status === "error" && (
-                      <span className="text-[#d946ef] font-bold text-[9px] uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                      <span className="text-[#a1a1a6] font-medium text-xs   flex items-center gap-1 mt-0.5">
                         <XCircle size={10} /> {fileState.errorMsg || "Upload Failed"}
                       </span>
                     )}
@@ -511,25 +511,25 @@ E03 Girl of Steel 24m`}
       </div>
 
       {/* Reactive Match Preview Card */}
-      <div className="bg-[#121015] border border-white/10 rounded-xl p-6 shadow-xl space-y-4">
+      <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-          <span className="w-1 h-4 bg-[#d946ef] rounded-full" />
-          <h3 className="text-xs font-black text-white uppercase tracking-wider">
+
+          <h3 className="text-xs font-medium text-white  ">
             3. Reactive Matching Preview
           </h3>
         </div>
 
         {matchData.matched.length === 0 ? (
-          <div className="text-center py-10 text-zinc-500 border border-dashed border-white/10 rounded">
-            <FolderOpen size={24} className="mx-auto mb-2 text-zinc-650" />
+          <div className="text-center py-10 text-[#a1a1a6] border border-dashed border-white/10 rounded">
+            <FolderOpen size={24} className="mx-auto mb-2 text-[#85858b]" />
             <p className="text-xs font-semibold">Ready to Match</p>
-            <p className="text-[10px] text-zinc-650 mt-1 uppercase">Pasted metadata and dropped video files will align here automatically.</p>
+            <p className="text-xs text-[#85858b] mt-1 ">Pasted metadata and dropped video files will align here automatically.</p>
           </div>
         ) : (
           <div className="overflow-x-auto border border-white/10 rounded-xl bg-zinc-950/60">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-white/10 text-zinc-400 font-bold bg-[#141414]">
+                <tr className="border-b border-white/10 text-[#a1a1a6] font-medium glass-inset">
                   <th className="px-5 py-3.5 w-16">ID</th>
                   <th className="px-5 py-3.5">Episode Title</th>
                   <th className="px-5 py-3.5 w-20">Duration</th>
@@ -541,24 +541,24 @@ E03 Girl of Steel 24m`}
                 {matchData.matched.map((m, idx) => {
                   const hasMatch = !!m.file;
                   return (
-                    <tr 
-                      key={idx} 
-                      className="border-b border-zinc-855 hover:bg-zinc-900/35 transition-colors duration-150"
+                    <tr
+                      key={idx}
+                      className="border-b border-zinc-800 hover:bg-white/10 transition-colors duration-150"
                     >
-                      <td className="px-5 py-4 font-black text-zinc-400">
+                      <td className="px-5 py-4 font-medium text-[#a1a1a6]">
                         {m.line.normalizedIdentifier || `Line ${idx + 1}`}
                       </td>
-                      <td className="px-5 py-4 font-bold text-zinc-200">
+                      <td className="px-5 py-4 font-medium text-zinc-200">
                         {m.line.title}
                       </td>
-                      <td className="px-5 py-4 text-zinc-400">
+                      <td className="px-5 py-4 text-[#a1a1a6]">
                         {m.line.duration}
                       </td>
                       <td className="px-5 py-4 font-mono text-[11px]">
                         {hasMatch ? (
                           <span className="text-zinc-300">{m.file!.name}</span>
                         ) : (
-                          <span className="text-[#d946ef] font-semibold tracking-wide">
+                          <span className="text-[#a1a1a6] font-semibold ">
                             ⚠️ Missing video file (unmatched)
                           </span>
                         )}
@@ -566,20 +566,20 @@ E03 Girl of Steel 24m`}
                       <td className="px-5 py-4">
                         {hasMatch ? (
                           m.file!.status === "done" ? (
-                            <span className="text-[#46d369] font-extrabold flex items-center gap-1 uppercase text-[10px]">
+                            <span className="text-[#46d369] font-medium flex items-center gap-1  text-xs">
                               <CheckCircle2 size={12} /> Ready
                             </span>
                           ) : m.file!.status === "error" ? (
-                            <span className="text-[#d946ef] font-extrabold flex items-center gap-1 uppercase text-[10px]">
+                            <span className="text-[#a1a1a6] font-medium flex items-center gap-1  text-xs">
                               <XCircle size={12} /> Failed
                             </span>
                           ) : (
-                            <span className="text-[#d946ef] font-extrabold flex items-center gap-1.5 uppercase text-[10px] animate-pulse">
-                              <Loader2 size={12} className="animate-spin text-[#d946ef]" /> Uploading
+                            <span className="text-[#a1a1a6] font-medium flex items-center gap-1.5  text-xs animate-pulse">
+                              <Loader2 size={12} className="animate-spin text-[#a1a1a6]" /> Uploading
                             </span>
                           )
                         ) : (
-                          <span className="text-zinc-600 font-extrabold uppercase text-[10px]">
+                          <span className="text-[#85858b] font-medium  text-xs">
                             —
                           </span>
                         )}
@@ -595,7 +595,7 @@ E03 Girl of Steel 24m`}
         {/* Unmatched Files Alert */}
         {matchData.unmatchedFiles.length > 0 && (
           <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 p-4 rounded-xl text-xs space-y-2">
-            <h4 className="font-extrabold uppercase tracking-wider flex items-center gap-2">
+            <h4 className="font-medium   flex items-center gap-2">
               ⚠️ The following selected files do not match any episode line in your text input:
             </h4>
             <ul className="list-disc pl-5 font-mono text-[11px] space-y-1.5 text-zinc-300">
@@ -609,7 +609,7 @@ E03 Girl of Steel 24m`}
                 </li>
               ))}
             </ul>
-            <p className="text-[10px] text-zinc-400">
+            <p className="text-xs text-[#a1a1a6]">
               To map them, make sure each line in the text area includes the corresponding identifier (e.g. <code>E01</code>) present in the video file's name.
             </p>
           </div>
@@ -622,7 +622,7 @@ E03 Girl of Steel 24m`}
           className={`flex items-center gap-2.5 px-4 py-3.5 rounded text-sm font-semibold border ${
             saveResult.ok
               ? "bg-[#46d369]/10 border-[#46d369]/30 text-[#46d369]"
-              : "bg-red-500/10 border-red-500/30 text-[#d946ef]"
+              : "bg-red-500/10 border-red-500/30 text-red-300"
           }`}
         >
           {saveResult.ok ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
@@ -631,7 +631,7 @@ E03 Girl of Steel 24m`}
       )}
 
       {hasUnmatchedLines && (
-        <div className="bg-red-500/10 border border-red-500/20 text-[#d946ef] p-4 rounded-xl text-xs font-bold leading-normal">
+        <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-4 rounded-xl text-xs font-medium leading-normal">
           Some parsed episode lines are missing matching video files. Make sure to upload the matching videos before saving.
         </div>
       )}
@@ -639,7 +639,7 @@ E03 Girl of Steel 24m`}
       <button
         onClick={handleSave}
         disabled={!allDone || saving || anyUploading}
-        className="w-full bg-[#d946ef] hover:bg-[#b81d24] disabled:bg-zinc-855 disabled:text-zinc-650 disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 flex items-center justify-center gap-2 shadow-lg hover:shadow-[#d946ef]/10"
+        className="admin-primary-action w-full bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:text-[#85858b] disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-medium text-sm   transition-colors duration-150 flex items-center justify-center gap-2  "
       >
         {saving ? (
           <>

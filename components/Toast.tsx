@@ -47,42 +47,34 @@ function ToastItem({
   const config = {
     success: {
       icon: <CheckCircle2 size={18} className="text-emerald-400 flex-shrink-0" />,
-      bar: "bg-emerald-500",
-      border: "border-emerald-500/20",
     },
     error: {
       icon: <XCircle size={18} className="text-red-400 flex-shrink-0" />,
-      bar: "bg-[#e50914]",
-      border: "border-[#e50914]/20",
     },
     info: {
-      icon: <Info size={18} className="text-blue-400 flex-shrink-0" />,
-      bar: "bg-blue-500",
-      border: "border-blue-500/20",
+      icon: <Info size={18} className="text-[#d571a8] flex-shrink-0" />,
     },
   }[toast.type];
 
   return (
     <div
-      className={`relative flex items-start gap-3 bg-[#1e1e1e] border ${config.border} rounded-md px-4 py-3.5 shadow-xl shadow-black/60 min-w-[300px] max-w-[400px] transition-all duration-350 overflow-hidden`}
+      className="relative flex min-w-[280px] max-w-[400px] items-start gap-3 rounded-xl border border-white/15 glass-surface px-4 py-3.5 text-[#ededed] transition-[transform,opacity] duration-300"
       style={{
         transform: visible ? "translateX(0)" : "translateX(110%)",
         opacity: visible ? 1 : 0,
       }}
     >
-      {/* Colored left bar */}
-      <div className={`absolute left-0 top-0 bottom-0 w-1 ${config.bar} rounded-l-md`} />
-
       {config.icon}
 
-      <p className="text-sm text-white font-medium leading-snug flex-1 pr-4">{toast.message}</p>
+      <p className="flex-1 pr-4 text-sm font-medium leading-snug">{toast.message}</p>
 
       <button
         onClick={() => {
           setVisible(false);
           setTimeout(() => onRemove(toast.id), 350);
         }}
-        className="text-zinc-600 hover:text-white transition-colors flex-shrink-0 mt-0.5"
+        className="mt-0.5 flex-shrink-0 text-[#85858b] transition-colors hover:text-white"
+        aria-label="Dismiss notification"
       >
         <X size={14} />
       </button>

@@ -13,6 +13,8 @@ import useCurrentUser from "@/hooks/useCurrentUser";
 import * as tus from "tus-js-client";
 import BulkUploadTab from "@/components/BulkUploadTab";
 import { useToast } from "@/components/Toast";
+import CatalogueMetadataFields from "@/components/CatalogueMetadataFields";
+import { emptyCatalogueMetadata, metadataFromRecord } from "@/lib/catalogueMetadata";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type UploadStatus = "idle" | "authorizing" | "uploading" | "done" | "error";
@@ -112,10 +114,10 @@ function EpisodeRowCard({
   const isDone = row.status === "done";
 
   return (
-    <div className="group relative bg-[#1f1f1f] border border-white/10 hover:border-zinc-700 rounded-xl overflow-hidden transition-all duration-200">
+    <div className="group relative glass-surface border border-white/10 hover:border-zinc-700 rounded-xl overflow-hidden transition-colors duration-200">
       <div className="flex items-start gap-4 p-5">
         {/* Episode number badge */}
-        <div className="w-8 h-8 rounded-full bg-[#d946ef] text-white flex items-center justify-center flex-shrink-0 mt-1 text-xs font-extrabold shadow-md">
+        <div className="w-8 h-8 rounded-full glass-cta text-white flex items-center justify-center flex-shrink-0 mt-1 text-xs font-medium ">
           {index + 1}
         </div>
 
@@ -123,48 +125,48 @@ function EpisodeRowCard({
           {/* Title + Duration row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 block">
-                Episode Title <span className="text-[#d946ef]">*</span>
+              <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
+                Episode Title <span className="text-[#a1a1a6]">*</span>
               </label>
               <input
                 placeholder="e.g. The Beginning"
                 value={row.title}
                 onChange={(e) => onUpdate(row.id, { title: e.target.value })}
-                className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-2.5 rounded text-sm text-white outline-none transition-all duration-200 placeholder:text-zinc-600"
+                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#85858b]"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 block">
-                Duration <span className="text-[#d946ef]">*</span>
+              <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
+                Duration <span className="text-[#a1a1a6]">*</span>
               </label>
               <input
                 placeholder="e.g. 42m or 1h 5m"
                 value={row.duration}
                 onChange={(e) => onUpdate(row.id, { duration: e.target.value })}
-                className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-2.5 rounded text-sm text-white outline-none transition-all duration-200 placeholder:text-zinc-600"
+                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#85858b]"
               />
             </div>
           </div>
 
           {/* Video upload area */}
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 block">
-              Video File <span className="text-[#d946ef]">*</span>
+            <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
+              Video File <span className="text-[#a1a1a6]">*</span>
             </label>
 
             {isDone ? (
               <div className="flex items-center gap-3 bg-[#46d369]/10 border border-[#46d369]/30 rounded px-4 py-3.5">
                 <CheckCircle2 size={18} className="text-[#46d369] flex-shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[#46d369] text-sm font-bold">Upload complete</p>
-                  <p className="text-zinc-500 text-[10px] font-mono truncate mt-0.5">{row.file?.name}</p>
+                  <p className="text-[#46d369] text-sm font-medium">Upload complete</p>
+                  <p className="text-[#a1a1a6] text-xs font-mono truncate mt-0.5">{row.file?.name}</p>
                 </div>
                 <button
                   onClick={() => {
                     onUpdate(row.id, { status: "idle", videoId: "", progress: 0, file: null });
                     if (fileInputRef.current) fileInputRef.current.value = "";
                   }}
-                  className="text-zinc-400 hover:text-white text-xs underline font-medium flex-shrink-0"
+                  className="text-[#a1a1a6] hover:text-white text-xs underline font-medium flex-shrink-0"
                 >
                   Replace
                 </button>
@@ -172,25 +174,25 @@ function EpisodeRowCard({
             ) : isUploading ? (
               <div className="bg-zinc-950 border border-white/10 rounded px-4 py-3.5">
                 <div className="flex items-center gap-2.5 mb-2.5">
-                  <Loader2 size={15} className="animate-spin text-[#d946ef] flex-shrink-0" />
-                  <span className="text-[#d946ef] text-sm font-semibold">
+                  <Loader2 size={15} className="animate-spin text-[#a1a1a6] flex-shrink-0" />
+                  <span className="text-[#a1a1a6] text-sm font-semibold">
                     {row.status === "authorizing" ? "Authorizing..." : `Uploading... ${row.progress}%`}
                   </span>
-                  <span className="ml-auto text-zinc-500 text-xs font-mono truncate max-w-[200px]">{row.file?.name}</span>
+                  <span className="ml-auto text-[#a1a1a6] text-xs font-mono truncate max-w-[200px]">{row.file?.name}</span>
                 </div>
                 <div className="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
                   <div
-                    className="bg-[#d946ef] h-full rounded-full transition-all duration-300"
+                    className="bg-[#d571a8] h-full rounded-full transition-colors duration-300"
                     style={{ width: `${row.progress}%` }}
                   />
                 </div>
               </div>
             ) : row.status === "error" ? (
               <div className="flex items-center gap-3 bg-red-950/20 border border-red-500/20 rounded px-4 py-3.5">
-                <XCircle size={18} className="text-[#d946ef] flex-shrink-0" />
+                <XCircle size={18} className="text-red-300 flex-shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[#d946ef] text-sm font-bold">Upload failed</p>
-                  <p className="text-zinc-400 text-xs mt-0.5">{row.errorMsg}</p>
+                  <p className="text-red-300 text-sm font-medium">Upload failed</p>
+                  <p className="text-[#a1a1a6] text-xs mt-0.5">{row.errorMsg}</p>
                 </div>
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -201,14 +203,14 @@ function EpisodeRowCard({
               </div>
             ) : (
               <div
-                className="flex flex-col items-center justify-center w-full h-24 border border-dashed border-zinc-700 hover:border-[#d946ef] bg-zinc-950/40 hover:bg-zinc-950/80 rounded cursor-pointer transition-all duration-200 py-4 group/drop"
+                className="flex flex-col items-center justify-center w-full h-24 border border-dashed border-zinc-700 hover:border-white/20 glass-inset hover:bg-white/10 rounded cursor-pointer transition-colors duration-200 py-4 group/drop"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Upload size={18} className="text-zinc-500 group-hover/drop:text-[#d946ef] mb-1.5 transition-colors" />
-                <p className="text-xs text-zinc-400 group-hover/drop:text-white transition-colors font-medium">
+                <Upload size={18} className="text-[#a1a1a6] group-hover/drop:text-[#a1a1a6] mb-1.5 transition-colors" />
+                <p className="text-xs text-[#a1a1a6] group-hover/drop:text-white transition-colors font-medium">
                   Click to select video file
                 </p>
-                <p className="text-[10px] text-zinc-600 mt-0.5">MP4 or MKV preferred</p>
+                <p className="text-xs text-[#85858b] mt-0.5">MP4 or MKV preferred</p>
               </div>
             )}
 
@@ -227,7 +229,7 @@ function EpisodeRowCard({
           <button
             onClick={() => onRemove(row.id)}
             disabled={isUploading}
-            className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-zinc-500 hover:text-[#d946ef] hover:bg-[#d946ef]/15 transition-all duration-150 disabled:opacity-30 disabled:cursor-not-allowed mt-1"
+            className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-[#a1a1a6] hover:text-[#a1a1a6] hover:bg-white/[0.08] transition-colors duration-150 disabled:opacity-30 disabled:cursor-not-allowed mt-1"
           >
             <Trash2 size={16} />
           </button>
@@ -238,7 +240,7 @@ function EpisodeRowCard({
       {isUploading && (
         <div className="absolute bottom-0 left-0 h-[3px] bg-zinc-800 w-full">
           <div
-            className="h-full bg-[#d946ef] transition-all duration-300"
+            className="h-full bg-[#5a5a60] transition-colors duration-300"
             style={{ width: `${row.progress}%` }}
           />
         </div>
@@ -315,17 +317,17 @@ function BulkEpisodePanel({
       {/* Section header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <FilePlus2 size={16} className="text-[#d946ef]" />
-          <span className="text-xs font-black text-white/80 uppercase tracking-widest">
+          <FilePlus2 size={16} className="text-[#a1a1a6]" />
+          <span className="text-xs font-medium text-white/80  ">
             Add Episodes
           </span>
-          <span className="bg-[#d946ef] text-white text-[10px] px-2 py-0.5 rounded font-extrabold tracking-wide uppercase">
+          <span className="glass-cta text-white text-xs px-2 py-0.5 rounded font-medium  ">
             {rows.length} {rows.length === 1 ? "Episode" : "Episodes"} Queued
           </span>
         </div>
         <button
           onClick={addRow}
-          className="flex items-center gap-1.5 text-xs font-bold text-white bg-zinc-900 border border-white/10 hover:bg-[#d946ef] hover:border-transparent px-4 py-2 rounded transition-all duration-150 uppercase tracking-wider"
+          className="flex items-center gap-1.5 text-xs font-medium text-white bg-zinc-900 border border-white/10 hover:bg-white/15 hover:border-transparent px-4 py-2 rounded transition-colors duration-150  "
         >
           <Plus size={13} />
           Add Another
@@ -333,7 +335,7 @@ function BulkEpisodePanel({
       </div>
 
       {/* Upload hint */}
-      <p className="text-xs text-zinc-400 mb-5 leading-relaxed">
+      <p className="text-xs text-[#a1a1a6] mb-5 leading-relaxed">
         Upload videos for all episodes simultaneously. Once all uploads are complete, click <strong className="text-white">Save All Episodes</strong> to add them to the season.
       </p>
 
@@ -353,17 +355,17 @@ function BulkEpisodePanel({
       </div>
 
       {/* Status summary */}
-      <div className="mt-5 flex flex-wrap gap-3.5 items-center text-xs text-zinc-500 bg-zinc-950/40 p-3.5 rounded border border-white/10">
-        <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Queue status:</span>
+      <div className="mt-5 flex flex-wrap gap-3.5 items-center text-xs text-[#a1a1a6] glass-inset p-3.5 rounded border border-white/10">
+        <span className="text-xs  font-medium text-[#a1a1a6] ">Queue status:</span>
         {rows.map((r, i) => (
-          <div key={r.id} className="flex items-center gap-1 bg-[#1a1a1a] px-2 py-1 rounded border border-zinc-855">
-            <span className="text-zinc-500 font-bold">E{i + 1}</span>
+          <div key={r.id} className="flex items-center gap-1 glass-surface px-2 py-1 rounded border border-zinc-800">
+            <span className="text-[#a1a1a6] font-medium">E{i + 1}</span>
             {r.status === "done" && <CheckCircle2 size={13} className="text-[#46d369]" />}
             {(r.status === "authorizing" || r.status === "uploading") && (
-              <><Loader2 size={13} className="animate-spin text-[#d946ef]" /><span className="text-[#d946ef] font-semibold text-[10px]">{r.progress}%</span></>
+              <><Loader2 size={13} className="animate-spin text-[#a1a1a6]" /><span className="text-[#a1a1a6] font-semibold text-xs">{r.progress}%</span></>
             )}
-            {r.status === "error" && <XCircle size={13} className="text-[#d946ef]" />}
-            {r.status === "idle" && <span className="text-zinc-700 text-[10px]">—</span>}
+            {r.status === "error" && <XCircle size={13} className="text-[#a1a1a6]" />}
+            {r.status === "idle" && <span className="text-zinc-700 text-xs">—</span>}
           </div>
         ))}
       </div>
@@ -374,7 +376,7 @@ function BulkEpisodePanel({
           className={`mt-4 flex items-center gap-2.5 px-4 py-3 rounded text-sm font-medium border ${
             submitResult.ok
               ? "bg-[#46d369]/10 border-[#46d369]/30 text-[#46d369]"
-              : "bg-red-500/10 border-red-500/30 text-[#d946ef]"
+              : "bg-red-500/10 border-red-500/30 text-red-300"
           }`}
         >
           {submitResult.ok ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
@@ -386,7 +388,7 @@ function BulkEpisodePanel({
       <button
         onClick={handleSubmit}
         disabled={!isValid || submitting || anyUploading}
-        className="mt-6 flex items-center gap-2 bg-[#d946ef] hover:bg-[#b32bd5] disabled:bg-zinc-850 disabled:text-zinc-650 disabled:opacity-40 disabled:cursor-not-allowed px-6 py-3.5 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 w-full justify-center shadow-lg hover:shadow-[#d946ef]/10"
+        className="admin-primary-action mt-6 flex items-center gap-2 bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:text-[#85858b] disabled:opacity-40 disabled:cursor-not-allowed px-6 py-3.5 rounded font-medium text-sm   transition-colors duration-150 w-full justify-center  "
       >
         {submitting ? (
           <><Loader2 size={16} className="animate-spin" /> Saving Episodes...</>
@@ -417,6 +419,7 @@ export default function EditSeriesPage() {
     regionId: "",
     trailerId: "",
     thumbnailUrl: "",
+    metadata: emptyCatalogueMetadata(),
   });
   const [saving, setSaving] = useState(false);
   const [expandedSeasons, setExpandedSeasons] = useState<Set<string>>(new Set());
@@ -433,6 +436,7 @@ export default function EditSeriesPage() {
         regionId: data.regionId || "",
         trailerId: "",
         thumbnailUrl: data.thumbnailUrl || "",
+        metadata: metadataFromRecord(data),
       });
       const ids = new Set<string>();
       data.seasons?.forEach((s: any) => ids.add(s.id));
@@ -456,7 +460,7 @@ export default function EditSeriesPage() {
       toast.success("Series info updated successfully!");
     } catch (err) {
       console.error(err);
-      toast.error("Failed to update series info.");
+      toast.error(axios.isAxiosError(err) ? err.response?.data?.message || "Failed to update series info." : "Failed to update series info.");
     } finally {
       setSaving(false);
     }
@@ -521,10 +525,10 @@ export default function EditSeriesPage() {
 
   if (isLoading || !data) {
     return (
-      <div className="admin-page min-h-screen bg-[#050505] text-white flex items-center justify-center">
+      <div className="admin-page min-h-screen bg-[#141415] text-white flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#d946ef] border-t-transparent rounded-full animate-spin" />
-          <p className="text-zinc-500 text-sm font-medium tracking-wide">Loading series...</p>
+          <div className="w-10 h-10 border-4 border-white/20 border-t-transparent rounded-full animate-spin" />
+          <p className="text-[#a1a1a6] text-sm font-medium ">Loading series...</p>
         </div>
       </div>
     );
@@ -537,67 +541,66 @@ export default function EditSeriesPage() {
   );
 
   return (
-    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10 font-sans">
+    <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-5xl mx-auto">
         {/* ── Header ── */}
         <div className="flex items-center gap-4 mb-10 border-b border-white/10 pb-6">
           <button
             onClick={() => router.push("/admin/manage-series")}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#121015] border border-white/10 hover:border-[#d946ef] text-white hover:text-[#d946ef] transition-all flex-shrink-0 shadow-md"
+            className="admin-back w-10 h-10 flex items-center justify-center rounded-full glass-surface border border-white/10 hover:border-white/20 text-white hover:text-[#a1a1a6] transition-colors flex-shrink-0 "
           >
             <AiOutlineArrowLeft size={18} />
           </button>
           <div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-white">{data.title}</h1>
-            <p className="text-zinc-400 text-xs mt-1 uppercase font-bold tracking-widest">
+            <h1 className="text-4xl font-medium tracking-tight text-white">{data.title}</h1>
+            <p className="text-[#a1a1a6] text-sm mt-2">
               {seasons.length} {seasons.length === 1 ? "season" : "seasons"} &middot; {totalEpisodes} episodes
             </p>
           </div>
         </div>
 
-        {/* ── Series Info ── */}
-        <div className="bg-[#121015] rounded-xl border border-white/10 p-8 mb-8 space-y-6 shadow-xl shadow-black/40">
+        {/* ── Series details ── */}
+        <div className="admin-panel glass-surface rounded-xl border border-white/10 p-5 sm:p-8 mb-8 space-y-6 ">
           <div className="flex items-center gap-2 mb-2">
-            <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
-            <h2 className="text-[#d946ef] font-black uppercase text-xs tracking-[0.2em]">Series Information</h2>
+            <h2 className="admin-section-title">Series details</h2>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Series Title</label>
+            <label className="text-xs font-medium   text-[#a1a1a6]">Series Title</label>
             <input
               placeholder="Title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200 placeholder:text-zinc-500"
+              className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-3 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#a1a1a6]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Description</label>
+            <label className="text-xs font-medium   text-[#a1a1a6]">Description</label>
             <textarea
               placeholder="Description"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none h-28 resize-none transition-all duration-200 placeholder:text-zinc-500"
+              className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-3 rounded text-sm text-white outline-none h-28 resize-none transition-colors duration-200 placeholder:text-[#a1a1a6]"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Genre</label>
+              <label className="text-xs font-medium   text-[#a1a1a6]">Genre</label>
               <input
                 placeholder="Genre"
                 value={form.genre}
                 onChange={(e) => setForm({ ...form, genre: e.target.value })}
-                className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200 placeholder:text-zinc-500"
+                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-3 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#a1a1a6]"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Region</label>
+              <label className="text-xs font-medium   text-[#a1a1a6]">Region</label>
               <select
                 value={form.regionId}
                 onChange={(e) => setForm({ ...form, regionId: e.target.value })}
-                className="w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200 cursor-pointer text-white"
+                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-3 rounded text-sm text-white outline-none transition-colors duration-200 cursor-pointer text-white"
               >
                 <option value="">Select Region</option>
                 {regionsData?.map((r: any) => (
@@ -609,19 +612,19 @@ export default function EditSeriesPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-white/10">
             <div className="space-y-2">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Trailer Video</label>
+              <label className="text-xs font-medium   text-[#a1a1a6] block">Trailer Video</label>
               {data.trailerUrl && (
-                <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-950 border border-white/10 px-3 py-2.5 rounded">
-                  <span className="text-[#d946ef] font-bold uppercase text-[9px] tracking-wider">Active:</span>
+                <div className="flex items-center gap-2 text-xs text-[#a1a1a6] bg-zinc-950 border border-white/10 px-3 py-2.5 rounded">
+                  <span className="admin-section-title">Active:</span>
                   <span className="truncate flex-1 font-mono">{data.trailerUrl}</span>
                 </div>
               )}
               <VideoUploader onSuccess={(id) => setForm({ ...form, trailerId: id })} />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Thumbnail Image</label>
+              <label className="text-xs font-medium   text-[#a1a1a6] block">Thumbnail Image</label>
               {form.thumbnailUrl && (
-                <div className="relative rounded overflow-hidden aspect-video border border-white/10 w-full max-h-36 bg-zinc-950 flex items-center justify-center shadow-inner">
+                <div className="relative rounded overflow-hidden aspect-video border border-white/10 w-full max-h-36 bg-zinc-950 flex items-center justify-center ">
                   <img src={form.thumbnailUrl} alt="thumb" className="w-full h-full object-cover" />
                 </div>
               )}
@@ -629,33 +632,32 @@ export default function EditSeriesPage() {
             </div>
           </div>
 
-          <div className="pt-4">
-            <button
-              onClick={handleSaveInfo}
-              disabled={saving}
-              className="flex items-center gap-2 bg-[#d946ef] hover:bg-[#b32bd5] disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 shadow-lg hover:shadow-[#d946ef]/10"
-            >
-              <Save size={15} /> {saving ? "Saving info..." : "Save Info"}
+        </div>
+
+        <div className="mb-8 space-y-6">
+          <CatalogueMetadataFields kind="series" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
+          <div className="admin-panel glass-surface rounded-2xl p-5 sm:p-6">
+            <button onClick={handleSaveInfo} disabled={saving} className="admin-primary-action inline-flex items-center gap-2 px-6 py-3 disabled:opacity-50">
+              <Save size={15} /> {saving ? "Saving details..." : "Save series details"}
             </button>
           </div>
         </div>
 
-        {/* ── Seasons & Episodes ── */}
+        {/* ── Seasons and episodes ── */}
         <div className="space-y-4">
           <div className="flex justify-between items-center mb-6 border-b border-white/10 pb-4">
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
-                <h2 className="text-xl font-extrabold tracking-tight text-white uppercase text-sm tracking-wider">Seasons & Episodes</h2>
+                <h2 className="admin-section-title ">Seasons and episodes</h2>
               </div>
-              <div className="flex gap-2 bg-[#1a1a1a] p-1 rounded-xl border border-white/10">
+              <div className="flex gap-2 glass-surface p-1 rounded-xl border border-white/10">
                 <button
                   type="button"
                   onClick={() => setActiveTab("manual")}
-                  className={`px-4 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-all ${
+                  className={`px-4 py-1.5 rounded text-xs font-medium   transition-colors ${
                     activeTab === "manual"
-                      ? "bg-[#d946ef] text-white"
-                      : "text-zinc-400 hover:text-white"
+                      ? "glass-cta text-white"
+                      : "text-[#a1a1a6] hover:text-white"
                   }`}
                 >
                   Manage Seasons
@@ -663,10 +665,10 @@ export default function EditSeriesPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("bulk")}
-                  className={`px-4 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-all ${
+                  className={`px-4 py-1.5 rounded text-xs font-medium   transition-colors ${
                     activeTab === "bulk"
-                      ? "bg-[#d946ef] text-white"
-                      : "text-zinc-400 hover:text-white"
+                      ? "glass-cta text-white"
+                      : "text-[#a1a1a6] hover:text-white"
                   }`}
                 >
                   Bulk Upload
@@ -677,7 +679,7 @@ export default function EditSeriesPage() {
               <button
                 onClick={handleAddSeason}
                 disabled={addingSeason}
-                className="flex items-center gap-2 bg-white text-black px-5 py-2.5 rounded font-bold text-xs uppercase tracking-wider hover:bg-zinc-200 active:scale-95 transition-all duration-150 disabled:opacity-50 shadow-md"
+                className="flex items-center gap-2 bg-white text-black px-5 py-2.5 rounded font-medium text-xs   hover:bg-zinc-200 active:scale-95 transition-colors duration-150 disabled:opacity-50 "
               >
                 <Plus size={15} /> {addingSeason ? "Adding..." : "Add Season"}
               </button>
@@ -689,19 +691,19 @@ export default function EditSeriesPage() {
               const isExpanded = expandedSeasons.has(season.id);
 
               return (
-                <div key={season.id} className="bg-[#121015] rounded-xl border border-white/10 overflow-hidden shadow-lg">
+                <div key={season.id} className="admin-panel glass-surface rounded-xl border border-white/10 overflow-hidden ">
                   {/* Season header */}
                   <div
-                    className="flex items-center justify-between px-6 py-5 cursor-pointer hover:bg-zinc-800/20 transition-all duration-150"
+                    className="flex items-center justify-between px-6 py-5 cursor-pointer hover:bg-zinc-800/20 transition-colors duration-150"
                     onClick={() => toggleSeason(season.id)}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center flex-shrink-0 text-[#d946ef]">
+                      <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center flex-shrink-0 text-[#a1a1a6]">
                         {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                       </div>
                       <div>
-                        <h3 className="font-bold text-base text-white tracking-wide">Season {season.number}</h3>
-                        <p className="text-xs text-zinc-500 font-medium mt-0.5">
+                        <h3 className="font-medium text-base text-white ">Season {season.number}</h3>
+                        <p className="text-xs text-[#a1a1a6] font-medium mt-0.5">
                           {season.episodes?.length ?? 0} {season.episodes?.length === 1 ? "episode" : "episodes"}
                         </p>
                       </div>
@@ -711,7 +713,7 @@ export default function EditSeriesPage() {
                         e.stopPropagation();
                         handleDeleteSeason(season.id, season.number);
                       }}
-                      className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-500 hover:text-[#d946ef] hover:bg-[#d946ef]/15 transition-all duration-150"
+                      className="w-8 h-8 flex items-center justify-center rounded-full text-[#a1a1a6] hover:text-[#a1a1a6] hover:bg-white/[0.08] transition-colors duration-150"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -726,26 +728,26 @@ export default function EditSeriesPage() {
                           {season.episodes.map((ep: any) => (
                             <div
                               key={ep.id}
-                              className="flex items-center gap-4 bg-zinc-900/60 border border-white/10 rounded-xl px-5 py-4 group hover:bg-zinc-900 transition-colors duration-150"
+                              className="flex items-center gap-4 glass-inset border border-white/10 rounded-xl px-5 py-4 group hover:bg-zinc-900 transition-colors duration-150"
                             >
-                              <span className="text-xl font-black text-zinc-600 w-8 text-center flex-shrink-0">
+                              <span className="text-xl font-medium text-[#85858b] w-8 text-center flex-shrink-0">
                                 {ep.number}
                               </span>
-                              <div className="w-20 aspect-video rounded bg-zinc-950 border border-zinc-855 flex items-center justify-center text-zinc-650 group-hover:border-[#d946ef] transition-all duration-150 flex-shrink-0">
-                                <Upload size={16} className="text-zinc-600 group-hover:text-[#d946ef] transition-colors" />
+                              <div className="w-20 aspect-video rounded bg-zinc-950 border border-zinc-800 flex items-center justify-center text-[#85858b] group-hover:border-white/20 transition-colors duration-150 flex-shrink-0">
+                                <Upload size={16} className="text-[#85858b] group-hover:text-[#a1a1a6] transition-colors" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-sm text-white truncate group-hover:text-[#d946ef] transition-colors">{ep.title}</p>
-                                <p className="text-xs text-zinc-500 mt-1 font-medium">{ep.duration}</p>
+                                <p className="font-semibold text-sm text-white truncate group-hover:text-[#a1a1a6] transition-colors">{ep.title}</p>
+                                <p className="text-xs text-[#a1a1a6] mt-1 font-medium">{ep.duration}</p>
                               </div>
                               {ep.videoUrl && (
-                                <p className="text-[10px] text-zinc-600 hover:text-zinc-400 truncate max-w-[180px] hidden md:block font-mono bg-black/30 border border-white/10 px-2 py-0.5 rounded transition-colors">
+                                <p className="text-xs text-[#85858b] hover:text-[#a1a1a6] truncate max-w-[180px] hidden md:block font-mono bg-black/30 border border-white/10 px-2 py-0.5 rounded transition-colors">
                                   {ep.videoUrl}
                                 </p>
                               )}
                               <button
                                 onClick={() => handleDeleteEpisode(ep.id)}
-                                className="w-8 h-8 flex items-center justify-center rounded-full text-zinc-650 hover:text-[#d946ef] hover:bg-[#d946ef]/15 opacity-0 group-hover:opacity-100 transition-all duration-150 flex-shrink-0"
+                                className="w-8 h-8 flex items-center justify-center rounded-full text-[#85858b] hover:text-[#a1a1a6] hover:bg-white/[0.08] opacity-0 group-hover:opacity-100 transition-colors duration-150 flex-shrink-0"
                               >
                                 <Trash2 size={15} />
                               </button>
@@ -753,7 +755,7 @@ export default function EditSeriesPage() {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-zinc-500 text-sm mb-6 bg-zinc-900/40 border border-white/10 px-5 py-4 rounded text-center">No episodes added to this season yet.</p>
+                        <p className="text-[#a1a1a6] text-sm mb-6 glass-inset border border-white/10 px-5 py-4 rounded text-center">No episodes added to this season yet.</p>
                       )}
 
                       {/* Bulk upload panel */}
@@ -782,9 +784,9 @@ export default function EditSeriesPage() {
           )}
 
           {seasons.length === 0 && activeTab === "manual" && (
-            <div className="text-center py-20 border border-dashed border-white/10 rounded-xl text-zinc-500 bg-[#121015]/50 shadow-inner">
+            <div className="text-center py-20 border border-dashed border-white/10 rounded-xl text-[#a1a1a6] glass-surface ">
               <p className="text-sm font-semibold">No seasons yet.</p>
-              <p className="text-xs text-zinc-600 mt-1.5 uppercase font-bold tracking-wider">Click "Add Season" to get started.</p>
+              <p className="text-xs text-[#85858b] mt-1.5  font-medium ">Click "Add Season" to get started.</p>
             </div>
           )}
         </div>

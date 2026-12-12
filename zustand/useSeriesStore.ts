@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import type { CatalogueMetadata } from '@/lib/catalogueMetadata';
 
 export interface SeriesEpisode {
   number: number;
@@ -20,6 +21,7 @@ export interface SeriesFormData {
   regionId: string;
   trailerId: string;
   thumbnailUrl: string;
+  metadata: CatalogueMetadata;
   seasons: SeriesSeason[];
 }
 

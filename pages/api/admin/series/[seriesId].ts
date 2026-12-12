@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
 import signHlsUrl from "@/lib/generateHSL";
+import { MetadataValidationError, seriesMetadataData } from "@/lib/catalogueMetadataServer";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { currentUser } = await serverAuth(req);
@@ -43,6 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { title, description, genre, trailerId, thumbnailUrl, regionId, lastModifiedNote } = req.body;
 
       const trailerUrl = trailerId ? await signHlsUrl(trailerId) : undefined;
+      const metadata = req.body.metadata !== undefined ? await seriesMetadataData(req.body.metadata) : null;
 
       const series = await prismadb.series.update({
         where: { id: seriesId },
@@ -54,6 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ...(thumbnailUrl && { thumbnailUrl }),
           ...(regionId && { regionId }),
           ...(lastModifiedNote !== undefined && { lastModifiedNote }),
+          ...(metadata && metadata),
         },
         include: {
           seasons: { include: { episodes: true }, orderBy: { number: "asc" } },
@@ -62,6 +65,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       return res.status(200).json(series);
     } catch (error) {
+      if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
       console.error("Error updating series:", error);
       return res.status(500).end();
     }

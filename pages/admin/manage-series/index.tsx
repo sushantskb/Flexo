@@ -47,18 +47,14 @@ export default function ManageSeriesPage() {
   };
 
   return (
-    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10">
+    <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-10">
-          <AiOutlineArrowLeft
-            onClick={() => router.push("/admin")}
-            className="cursor-pointer hover:text-gray-300 transition"
-            size={24}
-          />
+        <div className="flex items-center gap-4 mb-10 border-b border-white/10 pb-6">
+          <button type="button" onClick={() => router.push("/admin")} className="admin-back" aria-label="Back to dashboard"><AiOutlineArrowLeft size={18} /></button>
           <div>
-            <h1 className="text-3xl font-bold">Manage Series</h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <h1 className="text-3xl font-medium">Series</h1>
+            <p className="text-[#a1a1a6] text-sm mt-1">
               {seriesList?.length ?? 0} series on platform
             </p>
           </div>
@@ -76,12 +72,12 @@ export default function ManageSeriesPage() {
         {/* Empty */}
         {!isLoading && (!seriesList || seriesList.length === 0) && (
           <div className="text-center py-20">
-            <p className="text-gray-500 text-lg mb-4">No series found</p>
+            <p className="text-[#a1a1a6] text-lg mb-4">No series found</p>
             <button
               onClick={() => router.push("/admin/add-series")}
-              className="bg-red-600 hover:bg-red-700 px-6 py-3 rounded-lg font-semibold transition"
+              className="admin-primary-action px-6 py-3"
             >
-              Upload First Series
+              Add your first series
             </button>
           </div>
         )}
@@ -100,7 +96,7 @@ export default function ManageSeriesPage() {
               return (
                 <div
                   key={series.id}
-                  className="bg-[#1a1a1a] rounded-xl border border-white/10 overflow-hidden hover:border-zinc-600 transition group"
+                  className="admin-panel glass-surface rounded-xl border border-white/10 overflow-hidden hover:border-zinc-600 transition group"
                 >
                   {/* Thumbnail */}
                   <div className="relative h-44 bg-zinc-900">
@@ -112,19 +108,19 @@ export default function ManageSeriesPage() {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-zinc-700 text-sm">
-                        No Thumbnail
+                        No thumbnail
                       </div>
                     )}
 
                     {/* Badges */}
                     <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
                       {isNewlyAdded(series.createdAt) && (
-                        <span className="bg-red-600 text-[10px] font-bold uppercase px-2 py-0.5 rounded">
+                        <span className="rounded-md border border-white/15 glass-inset px-2 py-1 text-xs font-medium text-[#ededed]">
                           New
                         </span>
                       )}
                       {series.lastModifiedNote && (
-                        <span className="bg-blue-600 text-[10px] font-bold px-2 py-0.5 rounded">
+                        <span className="rounded-md border border-white/15 glass-inset px-2 py-1 text-xs font-medium text-[#ededed]">
                           {series.lastModifiedNote}
                         </span>
                       )}
@@ -133,24 +129,24 @@ export default function ManageSeriesPage() {
 
                   {/* Info */}
                   <div className="p-5">
-                    <h3 className="text-lg font-bold truncate mb-1">{series.title}</h3>
-                    <p className="text-gray-500 text-xs mb-3 line-clamp-2">
+                    <h3 className="text-lg font-medium truncate mb-1">{series.title}</h3>
+                    <p className="text-[#a1a1a6] text-xs mb-3 line-clamp-2">
                       {series.description}
                     </p>
 
-                    <div className="flex items-center gap-3 text-xs text-gray-400 mb-4">
+                    <div className="flex items-center gap-3 text-xs text-[#a1a1a6] mb-4">
                       <span>{seasonCount} {seasonCount === 1 ? "Season" : "Seasons"}</span>
-                      <span className="text-zinc-600">|</span>
+                      <span className="text-[#85858b]">|</span>
                       <span>{episodeCount} {episodeCount === 1 ? "Episode" : "Episodes"}</span>
                       {series.genre && (
                         <>
-                          <span className="text-zinc-600">|</span>
+                          <span className="text-[#85858b]">|</span>
                           <span>{series.genre}</span>
                         </>
                       )}
                     </div>
 
-                    <p className="text-[10px] text-zinc-600 mb-4">
+                    <p className="text-xs text-[#85858b] mb-4">
                       Added {timeSince(series.createdAt)}
                       {series.updatedAt !== series.createdAt && (
                         <> &middot; Updated {timeSince(series.updatedAt)}</>
@@ -161,14 +157,15 @@ export default function ManageSeriesPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => router.push(`/admin/manage-series/${series.id}`)}
-                        className="flex-1 flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 py-2.5 rounded-lg text-sm font-semibold transition"
+                        className="admin-secondary-action flex flex-1 items-center justify-center gap-2 px-4 py-2.5"
                       >
                         <Pencil size={14} /> Edit
                       </button>
                       <button
                         onClick={() => handleDelete(series.id, series.title)}
                         disabled={deleting === series.id}
-                        className="flex items-center justify-center gap-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                        className="admin-danger-action flex items-center justify-center gap-2 px-4 py-2.5 disabled:opacity-50"
+                        aria-label={`Delete ${series.title}`}
                       >
                         {deleting === series.id ? (
                           <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

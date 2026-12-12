@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { CatalogueMetadata } from "@/lib/catalogueMetadata";
 
 type MovieEntity = {
     title: string;
@@ -10,6 +11,7 @@ type MovieEntity = {
     genre: string;
     duration: string;
     regionId: string
+    metadata: CatalogueMetadata;
 };
 
 type MovieStore = {

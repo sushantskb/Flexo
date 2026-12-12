@@ -88,6 +88,25 @@ model Movie {
   region       Region?  @relation(fields: [regionId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Optional details consumed by the Flexo movie page. Existing movies remain valid.
+  posterUrl         String?
+  releaseYear       Int?
+  maturityRating    String?
+  imdbRating        Float?
+  rottenTomatoes    Int?
+  metacritic        Int?
+  director          String?
+  writers           String[]
+  cast              Json?
+  studio            String?
+  budget            String?
+  awards            String?
+  awardsNote        String?
+  audioLanguages    String[]
+  subtitleLanguages String[]
+  videoQualities    String[]
+  extras            Json?
 }
 
 
@@ -101,6 +120,21 @@ model Series {
   cast          String[]
   rating       String?  
   releaseYear  Int?
+  posterUrl         String?
+  imdbRating        Float?
+  rottenTomatoes    Int?
+  metacritic        Int?
+  director          String?
+  writers           String[]
+  castDetails       Json?
+  studio            String?
+  budget            String?
+  awards            String?
+  awardsNote        String?
+  audioLanguages    String[]
+  subtitleLanguages String[]
+  videoQualities    String[]
+  extras            Json?
   
   // Relationships
   seasons      Season[]

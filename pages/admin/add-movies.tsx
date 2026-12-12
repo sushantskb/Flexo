@@ -10,6 +10,8 @@ import useGetRegions from "@/hooks/useRegions";
 import VideoUploader from "@/components/VideoUploader";
 import ImageUploader from "@/components/ImageUploader";
 import { useMovieStore } from "@/zustand/useMovieStore";
+import CatalogueMetadataFields from "@/components/CatalogueMetadataFields";
+import { emptyCatalogueMetadata } from "@/lib/catalogueMetadata";
 
 const emptyForm = {
   title: "",
@@ -20,6 +22,7 @@ const emptyForm = {
   genre: "",
   duration: "",
   regionId: "",
+  metadata: emptyCatalogueMetadata(),
 };
 
 export default function AdminMoviesPage() {
@@ -29,22 +32,38 @@ export default function AdminMoviesPage() {
 
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
-    if (movie) {
+    const savedDraft = localStorage.getItem("flexo-admin-movie-draft");
+    let restored = movie;
+    if (savedDraft) {
+      try {
+        restored = JSON.parse(savedDraft);
+      } catch {
+        localStorage.removeItem("flexo-admin-movie-draft");
+      }
+    }
+    if (restored) {
       setForm({
-        title: movie.title || "",
-        description: movie.description || "",
-        videoId: movie.videoId || "",
-        thumbnailUrl: movie.thumbnailUrl || "",
-        trailerId: movie.trailerId || "",
-        genre: movie.genre || "",
-        duration: movie.duration || "",
-        regionId: movie.regionId || "",
+        title: restored.title || "",
+        description: restored.description || "",
+        videoId: restored.videoId || "",
+        thumbnailUrl: restored.thumbnailUrl || "",
+        trailerId: restored.trailerId || "",
+        genre: restored.genre || "",
+        duration: restored.duration || "",
+        regionId: restored.regionId || "",
+        metadata: restored.metadata || emptyCatalogueMetadata(),
       });
     }
-  }, [movie]);
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (draftLoaded) localStorage.setItem("flexo-admin-movie-draft", JSON.stringify(form));
+  }, [draftLoaded, form]);
 
   // Phase 1: save uploads + form data into the store
   const handleSubmit = (e: React.FormEvent) => {
@@ -60,24 +79,27 @@ export default function AdminMoviesPage() {
     e.preventDefault();
     if (!movie) return;
     setSaving(true);
-    const response = await axios.post(
-      "/api/admin/movie",
-      movie,
-    );
-    if (response.status === 201) {
-      toast.success("Movie published successfully!");
+    try {
+      const response = await axios.post("/api/admin/movie", form);
+      if (response.status === 201) {
+        toast.success("Movie published successfully!");
+        clearMovie();
+        localStorage.removeItem("flexo-admin-movie-draft");
+        router.push("/admin/movies");
+      }
+    } catch (error) {
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Could not publish movie." : "Could not publish movie.");
+    } finally {
+      setSaving(false);
     }
-    clearMovie();
-    setForm(emptyForm);
-    setSaving(false);
   };
 
   const inputCls =
-    "w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200";
-  const labelCls = "text-[10px] font-bold uppercase tracking-wider text-zinc-400";
+    "w-full border border-white/10 glass-inset px-4 py-3 text-sm text-[#ededed] outline-none transition-colors duration-150";
+  const labelCls = "text-sm font-medium text-[#a1a1a6]";
 
   return (
-    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10 font-sans">
+    <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-4xl mx-auto">
 
         {/* Header */}
@@ -85,14 +107,14 @@ export default function AdminMoviesPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#121015] border border-white/10 hover:border-[#d946ef] text-white hover:text-[#d946ef] transition-all flex-shrink-0 shadow-md"
+            className="admin-back w-10 h-10 flex items-center justify-center rounded-full glass-surface border border-white/10 hover:border-white/20 text-white hover:text-[#a1a1a6] transition-colors flex-shrink-0 "
           >
             <AiOutlineArrowLeft size={18} />
           </button>
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Upload New Movie</h1>
-            <p className="text-zinc-400 text-xs mt-1 uppercase font-bold tracking-widest">
-              Add content to your streaming platform
+            <h1 className="text-3xl font-medium tracking-tight">Add movie</h1>
+            <p className="text-[#a1a1a6] text-sm mt-2">
+              Prepare the artwork, playback, and credits viewers will see.
             </p>
           </div>
         </div>
@@ -100,13 +122,13 @@ export default function AdminMoviesPage() {
         {/* Form */}
         <form
           onSubmit={movie ? handlePublish : handleSubmit}
-          className="bg-[#121015] rounded-xl border border-white/10 p-8 space-y-6 shadow-xl shadow-black/40"
+          className="space-y-6"
         >
+          <section className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
           {/* Section title */}
           <div className="flex items-center gap-2 mb-2">
-            <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
-            <h2 className="text-[#d946ef] font-black uppercase text-xs tracking-[0.2em]">
-              Movie Information
+            <h2 className="admin-section-title">
+              Movie details
             </h2>
           </div>
 
@@ -168,6 +190,7 @@ export default function AdminMoviesPage() {
             <select
               value={form.regionId}
               onChange={(e) => setForm({ ...form, regionId: e.target.value })}
+              required
               className={`${inputCls} cursor-pointer`}
             >
               <option value="">Choose region</option>
@@ -183,11 +206,12 @@ export default function AdminMoviesPage() {
               <label className={`${labelCls} block`}>Movie Video File</label>
               <VideoUploader onSuccess={(id) => setForm((f) => ({ ...f, videoId: id }))} />
               {form.videoId && (
-                <p className="text-[10px] text-green-500 font-semibold">Video linked ✓</p>
+                <p className="text-xs text-green-500 font-semibold">Video linked ✓</p>
               )}
             </div>
             <div className="space-y-2">
-              <label className={`${labelCls} block`}>Thumbnail Image</label>
+              <label className={`${labelCls} block`}>Landscape backdrop</label>
+              <p className="text-xs text-[#9290a0]">Shown behind the title on the movie detail page.</p>
               {form.thumbnailUrl && (
                 <div className="relative rounded overflow-hidden aspect-video border border-white/10 w-full max-h-36 bg-zinc-950">
                   <img src={form.thumbnailUrl} alt="thumb" className="w-full h-full object-cover" />
@@ -195,24 +219,27 @@ export default function AdminMoviesPage() {
               )}
               <ImageUploader onSuccess={(url) => setForm((f) => ({ ...f, thumbnailUrl: url }))} />
               {form.thumbnailUrl && (
-                <p className="text-[10px] text-green-500 font-semibold">Thumbnail linked ✓</p>
+                <p className="text-xs text-green-500 font-semibold">Thumbnail linked</p>
               )}
             </div>
             <div className="space-y-2 md:col-span-2">
               <label className={`${labelCls} block`}>Trailer Video</label>
               <VideoUploader onSuccess={(id) => setForm((f) => ({ ...f, trailerId: id }))} />
               {form.trailerId && (
-                <p className="text-[10px] text-green-500 font-semibold">Trailer linked ✓</p>
+                <p className="text-xs text-green-500 font-semibold">Trailer linked</p>
               )}
             </div>
           </div>
+          </section>
+
+          <CatalogueMetadataFields kind="movie" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
 
           {/* Submit */}
-          <div className="pt-6 border-t border-white/10">
+          <div className="admin-panel glass-surface rounded-2xl p-5 sm:p-6">
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 bg-[#d946ef] hover:bg-[#b32bd5] disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 shadow-lg"
+              className="admin-primary-action flex items-center gap-2 bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-medium text-sm   transition-colors duration-150 "
             >
               {saving ? (
                 <><Loader2 size={15} className="animate-spin" /> Saving...</>

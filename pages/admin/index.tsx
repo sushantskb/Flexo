@@ -1,64 +1,78 @@
 import Link from "next/link";
-import { ArrowUpRight, Clapperboard, Film, MapPin, PlaySquare, Plus, Tv } from "lucide-react";
+import { ArrowRight, Film, MapPin, Tv } from "lucide-react";
 
-const actions = [
-  { title: "Add a movie", description: "Publish a new film with artwork, region, and video.", href: "/admin/add-movies", icon: Film, label: "Create" },
-  { title: "Add a series", description: "Build a show with seasons and episodes.", href: "/admin/add-series", icon: Tv, label: "Create" },
-  { title: "Add a region", description: "Organize the catalogue for your audience.", href: "/admin/add-regions", icon: MapPin, label: "Create" },
-  { title: "Manage movies", description: "Review, update, and organize published films.", href: "/admin/movies", icon: Clapperboard, label: "Browse" },
-  { title: "Manage series", description: "Edit shows, seasons, and episodes.", href: "/admin/manage-series", icon: PlaySquare, label: "Browse" },
-];
+const frameClass = "font-mono text-xs tabular-nums text-[#a1a1a6]";
+
+const createActions = [
+  { number: "01", category: "Movies", title: "Add a movie", description: "Give a film its artwork, video, and place in the catalogue.", href: "/admin/add-movies", action: "Open movie editor", icon: Film },
+  { number: "02", category: "Series", title: "Add a series", description: "Build a show with its seasons, episodes, and artwork.", href: "/admin/add-series", action: "Open series editor", icon: Tv },
+  { number: "03", category: "Regions", title: "Add a region", description: "Organize local stories so viewers can find them easily.", href: "/admin/add-regions", action: "Open region editor", icon: MapPin },
+] as const;
 
 export default function AdminDashboard() {
   return (
-    <main className="admin-page min-h-screen text-white">
-      <section className="relative isolate overflow-hidden border-b border-white/10">
-        <div className="absolute inset-0 bg-[url('/images/landing/landing_page_hero.png')] bg-cover bg-center opacity-35" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/90 to-[#050505]/40" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent" />
-        <div className="relative mx-auto flex min-h-[380px] max-w-7xl flex-col justify-center px-5 py-20 sm:px-8">
-          <span className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-fuchsia-400/25 bg-fuchsia-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-fuchsia-200 backdrop-blur-md">
-            <span className="h-2 w-2 rounded-full bg-fuchsia-400 shadow-[0_0_12px_#d946ef]" />
-            Flixo Studio
-          </span>
-          <h1 className="max-w-2xl text-4xl font-black tracking-tight sm:text-6xl">Your content, <span className="bg-gradient-to-r from-fuchsia-400 via-pink-400 to-violet-400 bg-clip-text text-transparent">center stage.</span></h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-neutral-300 sm:text-lg">Create and curate the movies and shows your viewers discover on Flixo.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/admin/add-movies" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-fuchsia-600 to-pink-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-fuchsia-900/30 transition hover:brightness-110">
-              <Plus size={18} /> Add a movie
-            </Link>
-            <Link href="/admin/add-series" className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/20">
-              <Plus size={18} /> Add a series
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <main className="glass-dashboard min-h-screen text-[#ededed]">
+      <div className="mx-auto max-w-6xl px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
+        <header className="grid gap-6 border-b border-white/10 pb-9 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-end lg:gap-12">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-fuchsia-300">Workspace</p>
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Manage your catalogue</h2>
+            <p className="mb-4 text-sm text-[#b9b5c6]">Flixo Studio / Catalogue</p>
+            <h1 className="max-w-2xl text-4xl font-medium leading-[1.1] tracking-tight sm:text-5xl">Shape what plays next</h1>
           </div>
-          <p className="text-sm text-neutral-500">Everything you need to keep Flixo fresh.</p>
-        </div>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {actions.map(({ title, description, href, icon: Icon, label }) => (
-            <Link key={href} href={href} className="group relative min-h-52 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] p-6 transition duration-300 hover:-translate-y-1 hover:border-fuchsia-400/40 hover:bg-white/[0.075] hover:shadow-xl hover:shadow-fuchsia-950/20">
-              <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-fuchsia-500/10 blur-3xl transition group-hover:bg-fuchsia-500/20" />
-              <div className="relative flex items-start justify-between">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-fuchsia-400/20 bg-gradient-to-br from-fuchsia-500/20 to-violet-500/10 text-fuchsia-300"><Icon size={24} /></span>
-                <ArrowUpRight size={19} className="text-neutral-500 transition group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-fuchsia-300" />
-              </div>
-              <div className="relative mt-8">
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-fuchsia-400">{label}</span>
-                <h3 className="mt-1 text-xl font-bold text-white">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-400">{description}</p>
+          <p className="max-w-sm border-l border-white/15 pl-5 text-sm leading-6 text-[#bbb8c5]">
+            Publish new titles and keep the movies, shows, and regions viewers find on Flixo in order.
+          </p>
+        </header>
+
+        <section aria-labelledby="create-heading" className="mt-9">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <h2 id="create-heading" className="text-xl font-medium">Create</h2>
+            <span className={frameClass}>01—03</span>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            {createActions.map(({ number, category, title, description, href, action, icon: Icon }) => (
+              <Link key={href} href={href} className="glass-surface group flex min-h-[280px] flex-col rounded-2xl p-6 transition-colors hover:border-white/30 sm:p-7">
+                <div className="flex items-start justify-between gap-4">
+                  <span className={frameClass}>{number} / {category}</span>
+                  <span className="glass-inset flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#e0d9ef]">
+                    <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="mt-8">
+                  <h3 className="text-2xl font-medium tracking-tight">{title}</h3>
+                  <p className="mt-3 max-w-xs text-sm leading-6 text-[#bbb8c5]">{description}</p>
+                </div>
+                <span className="mt-auto inline-flex items-center gap-2 pt-7 text-sm font-medium text-[#f5f2fc]">
+                  {action} <ArrowRight size={16} strokeWidth={1.5} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="manage-heading" className="mt-12">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <h2 id="manage-heading" className="text-xl font-medium">Manage</h2>
+            <span className={frameClass}>04—05</span>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Link href="/admin/movies" className="glass-surface group flex min-h-[168px] flex-col justify-between rounded-2xl p-6 transition-colors hover:border-white/30 sm:p-7">
+              <div className="flex items-start justify-between"><span className={frameClass}>04 / Catalogue</span><Film size={19} strokeWidth={1.5} className="text-[#b9b5c6]" aria-hidden="true" /></div>
+              <div className="flex items-end justify-between gap-4">
+                <div><h3 className="text-xl font-medium">Movies</h3><p className="mt-1 text-sm text-[#bbb8c5]">Review and edit published films</p></div>
+                <ArrowRight size={18} strokeWidth={1.5} className="shrink-0 text-[#b9b5c6] transition-transform group-hover:translate-x-1" aria-hidden="true" />
               </div>
             </Link>
-          ))}
-        </div>
-      </section>
+            <Link href="/admin/manage-series" className="glass-surface group flex min-h-[168px] flex-col justify-between rounded-2xl p-6 transition-colors hover:border-white/30 sm:p-7">
+              <div className="flex items-start justify-between"><span className={frameClass}>05 / Catalogue</span><Tv size={19} strokeWidth={1.5} className="text-[#b9b5c6]" aria-hidden="true" /></div>
+              <div className="flex items-end justify-between gap-4">
+                <div><h3 className="text-xl font-medium">Series</h3><p className="mt-1 text-sm text-[#bbb8c5]">Update shows, seasons, and episodes</p></div>
+                <ArrowRight size={18} strokeWidth={1.5} className="shrink-0 text-[#b9b5c6] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </div>
+            </Link>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

@@ -23,11 +23,11 @@ export default function AdminRegionsPage() {
   };
 
   const inputCls =
-    "w-full bg-[#211b25] hover:bg-[#333] border-b-2 border-transparent focus:border-[#d946ef] px-4 py-3 rounded text-sm text-white outline-none transition-all duration-200";
-  const labelCls = "text-[10px] font-bold uppercase tracking-wider text-zinc-400";
+    "w-full border border-white/10 glass-inset px-4 py-3 text-sm text-[#ededed] outline-none transition-colors duration-150";
+  const labelCls = "text-sm font-medium text-[#a1a1a6]";
 
   return (
-    <div className="admin-page min-h-screen bg-[#050505] text-white px-6 py-10 font-sans">
+    <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-xl mx-auto">
 
         {/* Header */}
@@ -35,13 +35,13 @@ export default function AdminRegionsPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#121015] border border-white/10 hover:border-[#d946ef] text-white hover:text-[#d946ef] transition-all flex-shrink-0 shadow-md"
+            className="admin-back w-10 h-10 flex items-center justify-center rounded-full glass-surface border border-white/10 hover:border-white/20 text-white hover:text-[#a1a1a6] transition-colors flex-shrink-0 "
           >
             <AiOutlineArrowLeft size={18} />
           </button>
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Add Region</h1>
-            <p className="text-zinc-400 text-xs mt-1 uppercase font-bold tracking-widest">
+            <h1 className="text-3xl font-medium tracking-tight">Add region</h1>
+            <p className="text-[#a1a1a6] text-sm mt-2">
               Create a new regional category
             </p>
           </div>
@@ -50,12 +50,11 @@ export default function AdminRegionsPage() {
         {/* Form */}
         <form
           onSubmit={handleSubmit}
-          className="bg-[#121015] rounded-xl border border-white/10 p-8 space-y-6 shadow-xl shadow-black/40"
+          className="admin-panel glass-surface rounded-xl border border-white/10 p-5 sm:p-8 space-y-6 "
         >
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-6 bg-[#d946ef] rounded-full" />
-            <h2 className="text-[#d946ef] font-black uppercase text-xs tracking-[0.2em]">
-              Region Details
+            <h2 className="admin-section-title">
+              Region details
             </h2>
           </div>
 
@@ -75,12 +74,12 @@ export default function AdminRegionsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 bg-[#d946ef] hover:bg-[#b32bd5] disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-bold text-sm uppercase tracking-widest transition-all duration-150 shadow-lg"
+              className="admin-primary-action flex items-center gap-2 bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-medium text-sm   transition-colors duration-150 "
             >
               {saving ? (
                 <><Loader2 size={15} className="animate-spin" /> Saving...</>
               ) : (
-                <><Save size={15} /> Add Region</>
+                <><Save size={15} /> Add region</>
               )}
             </button>
           </div>

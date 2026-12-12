@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import signHlsUrl from "@/lib/generateHSL";
 import serverAuth from "@/lib/serverAuth";
+import { MetadataValidationError, movieMetadataData } from "@/lib/catalogueMetadataServer";
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -10,7 +11,8 @@ export default async function handler(
     if (req.method !== "POST") {
       return res.status(405).end();
     }
-    await serverAuth(req);
+    const { currentUser } = await serverAuth(req);
+    if (currentUser.role !== "admin") return res.status(403).json({ message: "Unauthorized" });
     const {
       title,
       description,
@@ -35,7 +37,8 @@ export default async function handler(
     }
 
     const videoUrl = await signHlsUrl(videoId);
-    const trailerUrl = await signHlsUrl(trailerId);
+    const trailerUrl = trailerId ? await signHlsUrl(trailerId) : null;
+    const metadata = await movieMetadataData(req.body.metadata);
 
     await prismadb.movie.create({
       data: {
@@ -47,10 +50,12 @@ export default async function handler(
         genre,
         duration,
         regionId,
+        ...metadata,
       },
     });
     return res.status(201).json("Movie published successfully");
   } catch (error) {
+    if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error(error);
     return res.status(500).end();
   }

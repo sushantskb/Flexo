@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import signHlsUrl from "@/lib/generateHSL";
 import serverAuth from "@/lib/serverAuth";
+import { MetadataValidationError, seriesMetadataData } from "@/lib/catalogueMetadataServer";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
@@ -9,7 +10,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    await serverAuth(req);
+    const { currentUser } = await serverAuth(req);
+    if (currentUser.role !== "admin") return res.status(403).json({ message: "Unauthorized" });
 
     const { title, description, trailerId, thumbnailUrl, genre, releaseYear, cast, rating, regionId, seasons } =
       req.body;
@@ -19,6 +21,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const trailerUrl = trailerId ? await signHlsUrl(trailerId) : null;
+    const metadata = await seriesMetadataData(req.body.metadata ?? {
+      releaseYear, maturityRating: rating,
+      cast: Array.isArray(cast) ? cast.map((name: string) => ({ name })) : [],
+    });
 
     const series = await prismadb.series.create({
       data: {
@@ -27,9 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         trailerUrl,
         thumbnailUrl,
         genre,
-        cast: cast ?? [],
-        rating,
-        releaseYear: releaseYear ? Number(releaseYear) : undefined,
+        ...metadata,
         regionId,
         seasons: {
           create: await Promise.all(seasons.map(async (season: any) => ({
@@ -56,6 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     return res.status(201).json(series);
   } catch (error) {
+    if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error("Error creating series:", error);
     return res.status(500).end();
   }

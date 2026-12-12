@@ -2,29 +2,23 @@ import React from "react";
 
 interface InputProps {
   id: string;
-  onChange: any;
+  onChange: React.ChangeEventHandler<HTMLInputElement>;
   value: string;
   label: string;
   type?: string;
 }
-const Input: React.FC<InputProps> = ({ id, onChange, value, label, type }) => {
-  return (
-    <div className="relative">
-      <input
-        id={id}
-        type={type || "text"}
-        value={value}
-        onChange={onChange}
-        className="peer block w-full appearance-none rounded-xl border border-white/20 bg-white px-5 pb-2 pt-6 text-base font-semibold text-neutral-900 outline-none transition focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-400/30"
-        placeholder=" "
-      />
-      <label
-        htmlFor={id}
-        className="absolute left-5 top-4 z-10 origin-[0] -translate-y-3 scale-75 transform text-base font-semibold text-neutral-500 duration-150 peer-placeholder-shown:translate-y-0 peer-placeholder-shown:scale-100 peer-focus:-translate-y-3 peer-focus:scale-75 peer-focus:text-fuchsia-700">
-        {label}
-      </label>
-    </div>
-  );
-};
+
+const Input: React.FC<InputProps> = ({ id, onChange, value, label, type = "text" }) => (
+  <div className="space-y-2">
+    <label htmlFor={id} className="block text-sm font-medium text-[#a1a1a6]">{label}</label>
+    <input
+      id={id}
+      type={type}
+      value={value}
+      onChange={onChange}
+      className="w-full rounded-[10px] border border-white/10 glass-inset px-4 py-3 text-sm text-[#ededed] outline-none transition-colors duration-150 placeholder:text-[#85858b] focus:border-[#d571a8] focus:ring-2 focus:ring-[#d571a8]/15"
+    />
+  </div>
+);
 
 export default Input;
