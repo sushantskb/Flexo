@@ -21,6 +21,11 @@ model User {
   favouriteIds   String[]   @db.ObjectId
   profiles       Profiles[]
   role           String     @default("user")
+
+  // Password reset fields used by the viewer app.
+  resetOtp       String?
+  resetOtpExpiry DateTime?
+  resetToken     String?
 }
 
 model Account {
@@ -196,6 +201,7 @@ model WatchProgress {
   currentTime Float    @default(0)   // seconds elapsed
   duration    Float    @default(0)   // total duration in seconds
   percentage  Float    @default(0)   // 0–100
+  watchedSeconds Float? @default(0)  // actual playback time, including rewatches
 
   episode     Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
 
