@@ -1,11 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/router";
 import axios from "axios";
 import usePlaybackWatchTime from "@/hooks/usePlaybackWatchTime";
 import { useSelectionStore } from "@/zustand/useSelectStore";
 import useSeries from "@/hooks/useSeries";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import NoData from "@/components/NoData";
+import MovieHero from "@/components/MovieHero";
+import MovieDetailSections from "@/components/MovieDetailSections";
+import { normalizeMovie, parseRuntimeMinutes, MovieExtra } from "@/lib/movieDetails";
 import {
   MediaPlayer,
   MediaProvider,
@@ -114,6 +120,7 @@ const CenterControlsOverlay = ({ playerRef }: { playerRef: React.RefObject<Media
 import { PlyrLayout, plyrLayoutIcons } from "@vidstack/react/player/layouts/plyr";
 import "@vidstack/react/player/styles/base.css";
 import "@vidstack/react/player/styles/plyr/theme.css";
+import { ChevronDown } from "lucide-react";
 import { FaPlay } from "react-icons/fa";
 
 interface PlayTarget {
@@ -129,7 +136,17 @@ interface PlayTarget {
 export default function SeriesPage() {
   const router = useRouter();
   const { seriesId } = router.query;
-  const { data } = useSeries(seriesId as string);
+  const { data: rawData, error, mutate } = useSeries(seriesId as string);
+  const data = useMemo(() => rawData ? {
+    ...rawData,
+    seasons: (rawData.seasons ?? []).map((season: any, seasonIndex: number) => ({
+      ...season,
+      number: season.number ?? seasonIndex + 1,
+      episodes: (season.episodes ?? []).map((episode: any, episodeIndex: number) => ({
+        ...episode, number: episode.number ?? episodeIndex + 1,
+      })),
+    })),
+  } : undefined, [rawData]);
   const { profile } = useSelectionStore();
 
   const playerRef = useRef<MediaPlayerInstance>(null);
@@ -137,9 +154,10 @@ export default function SeriesPage() {
   const nextEpTriggeredRef = useRef(false);
   const watchTime = usePlaybackWatchTime();
 
+  const [clip, setClip] = useState<MovieExtra | null>(null);
   const [activeSeason, setActiveSeason] = useState(0);
   const [playing, setPlaying] = useState<PlayTarget | null>(null);
-  const [savedTimes, setSavedTimes] = useState<Record<string, { currentTime: number; percentage: number }>>({});
+  const [savedTimes, setSavedTimes] = useState<Record<string, { currentTime: number; percentage: number; updatedAt?: string }>>({});
 
   // ── Next episode state ─────────────────────────────────────────────────────
   const [nextEpData, setNextEpData] = useState<PlayTarget | null>(null);
@@ -170,23 +188,29 @@ export default function SeriesPage() {
 
   // ── Fetch saved progress ──────────────────────────────────────────────────
   useEffect(() => {
+    setSavedTimes({});
+    setActiveSeason(0);
+    setPlaying(null);
+    setClip(null);
     if (!seriesId) return;
+    const controller = new AbortController();
     const profileId = profile?.id;
     const url = profileId
       ? `/api/watch-progress?profileId=${profileId}&all=true`
       : `/api/watch-progress?all=true`;
-    fetch(url)
+    fetch(url, { signal: controller.signal })
       .then((r) => r.json())
       .then((items: any[]) => {
         if (!Array.isArray(items)) return;
-        const map: Record<string, { currentTime: number; percentage: number }> = {};
+        const map: Record<string, { currentTime: number; percentage: number; updatedAt?: string }> = {};
         items.forEach((item) => {
           if (item.seriesId === seriesId && item.episodeId && item.currentTime > 5)
-            map[item.episodeId] = { currentTime: item.currentTime, percentage: item.percentage || 0 };
+            map[item.episodeId] = { currentTime: item.currentTime, percentage: item.percentage || 0, updatedAt: item.updatedAt };
         });
         setSavedTimes(map);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [seriesId, profile?.id]);
 
   // ── Find next episode in season/series ───────────────────────────────────
@@ -197,6 +221,8 @@ export default function SeriesPage() {
     if (seasonIdx === -1) return null;
     const season = seasons[seasonIdx];
     const epIdx = season.episodes.findIndex((e: any) => e.id === playing.episodeId);
+
+    if (epIdx === -1) return null;
 
     // Next ep in same season
     if (epIdx + 1 < season.episodes.length) {
@@ -213,9 +239,9 @@ export default function SeriesPage() {
       };
     }
 
-    // First ep of next season
-    if (seasonIdx + 1 < seasons.length) {
-      const nextSeason = seasons[seasonIdx + 1];
+    // Skip seasons that do not have episodes yet.
+    for (let index = seasonIdx + 1; index < seasons.length; index++) {
+      const nextSeason = seasons[index];
       if (nextSeason.episodes.length > 0) {
         const ep = nextSeason.episodes[0];
         const label = `S${nextSeason.number}:E${ep.number} — ${ep.title}`;
@@ -239,16 +265,19 @@ export default function SeriesPage() {
     if (playing) {
       const next = findNextEpisode();
       setNextEpData(next);
-      nextEpTriggeredRef.current = false;
-      setShowNextEp(false);
-      hasSeekedRef.current = false;
-      watchTime.resetPosition();
     }
   }, [playing, findNextEpisode]);
 
+  useEffect(() => {
+    nextEpTriggeredRef.current = false;
+    setShowNextEp(false);
+    hasSeekedRef.current = false;
+    watchTime.resetPosition();
+  }, [playing?.episodeId]);
+
   // Save progress callback
   const saveProgress = useCallback(async () => {
-    if (!playerRef.current || !playing || !data) return;
+    if (!playerRef.current || !playing || !data || clip) return;
     const currentTime = playerRef.current.currentTime;
     const duration = playerRef.current.duration;
     if (currentTime < 3 || !duration) return;
@@ -268,9 +297,9 @@ export default function SeriesPage() {
         duration,
         watchedSecondsDelta,
       });
-      setSavedTimes((prev) => ({ ...prev, [playing.episodeId]: { currentTime, percentage } }));
+      setSavedTimes((prev) => ({ ...prev, [playing.episodeId]: { currentTime, percentage, updatedAt: new Date().toISOString() } }));
     } catch { watchTime.restorePending(watchedSecondsDelta); }
-  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending]);
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip]);
 
   // Periodic auto-save progress
   useEffect(() => {
@@ -284,7 +313,7 @@ export default function SeriesPage() {
   // Save progress on tab close/backgrounding using keepalive fetch
   useEffect(() => {
     const triggerSave = () => {
-      if (!playerRef.current || !playing || !data) return;
+      if (!playerRef.current || !playing || !data || clip) return;
       const currentTime = playerRef.current.currentTime;
       const duration = playerRef.current.duration;
       if (currentTime < 3 || !duration) return;
@@ -331,7 +360,7 @@ export default function SeriesPage() {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending]);
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip]);
 
   // Seek to saved position on canplay
   const handleCanPlay = useCallback(() => {
@@ -408,32 +437,51 @@ export default function SeriesPage() {
     });
   };
 
+  if (error) {
+    return <div className="min-h-screen bg-[#08080b] text-white"><Navbar /><div className="pt-24"><NoData variant="series" title="Unable to load this series" description="Please try again to load the series and its episodes." actionLabel="Try again" onAction={() => mutate()} /></div><Footer /></div>;
+  }
+
   if (!data) {
     return (
-      <div className="h-screen w-screen bg-[#141414] flex items-center justify-center text-white">
+      <div className="h-screen w-screen bg-[#08080b] flex items-center justify-center text-white">
         <div className="animate-pulse text-zinc-500 font-medium">Loading...</div>
       </div>
     );
   }
 
   const seasons = data.seasons ?? [];
-  const currentSeason = seasons[activeSeason];
+  const currentSeason = seasons[activeSeason] ?? seasons[0];
+  const episodes = seasons.flatMap((season: any) => season.episodes.map((episode: any) => ({ ...episode, season })));
+  const requestedEpisode = episodes.find((episode: any) => episode.id === router.query.episodeId);
+  const resumeEpisode = episodes.filter((episode: any) => savedTimes[episode.id]?.currentTime > 5 && savedTimes[episode.id]?.percentage < 99.5)
+    .sort((a: any, b: any) => (savedTimes[b.id]?.updatedAt ?? "").localeCompare(savedTimes[a.id]?.updatedAt ?? ""))[0];
+  const startEpisode = requestedEpisode ?? resumeEpisode ?? episodes[0];
+  const resumeProgress = startEpisode && savedTimes[startEpisode.id];
+  const details = normalizeMovie({ ...data, maturityRating: data.rating, cast: data.castDetails?.length ? data.castDetails : data.cast });
+  // These shared sections render metadata only; series playback always uses an episode.
+  const start = (episode: any) => {
+    if (!episode) return;
+    setActiveSeason(seasons.findIndex((season: any) => season.id === episode.season.id));
+    const label = `S${episode.season.number ?? seasons.indexOf(episode.season) + 1}:E${episode.number ?? episode.season.episodes.findIndex((item: any) => item.id === episode.id) + 1} — ${episode.title}`;
+    playEpisode(episode.videoUrl, `${data.title} — ${label}`, episode.id, episode.season.id, label);
+  };
 
   return (
-    <div className="min-h-screen w-full bg-[#141414] text-white font-sans">
+    <div className="min-h-screen w-full bg-[#08080b] text-white font-sans">
       {/* Video Player */}
-      {playing && (
+      {(playing || clip) && (
         <div className="fixed inset-0 z-50 bg-black w-screen h-screen">
           <MediaPlayer
+            key={clip?.videoUrl ?? playing?.episodeId}
             ref={playerRef}
             autoplay
-            title={playing.title}
-            src={(router.query.videoUrl as string) || playing.videoUrl}
+            title={clip?.title ?? playing?.title}
+            src={clip?.videoUrl ?? playing?.videoUrl}
             className="h-full w-full font-sans"
-            onCanPlay={handleCanPlay}
-            onTimeUpdate={handleTimeUpdate}
+            onCanPlay={clip ? undefined : handleCanPlay}
+            onTimeUpdate={clip ? undefined : handleTimeUpdate}
             onSeeked={watchTime.resetPosition}
-            onEnded={handleEnded}
+            onEnded={clip ? () => setClip(null) : handleEnded}
           >
             <MediaProvider />
             <PlyrLayout icons={plyrLayoutIcons} />
@@ -499,7 +547,7 @@ export default function SeriesPage() {
 
           {/* Back button overlaid at top-left */}
           <button
-            onClick={exitPlayer}
+            onClick={clip ? () => setClip(null) : exitPlayer}
             className="absolute top-5 left-5 z-[300] flex items-center gap-2 text-white/80 hover:text-white transition text-sm font-medium"
             style={{ pointerEvents: "auto" }}
           >
@@ -512,117 +560,38 @@ export default function SeriesPage() {
       )}
 
       {/* Series info + episode list */}
-      {!playing && (
+      {!playing && !clip && (
         <>
-          {/* Hero */}
-          <div className="relative h-[60vh] w-full flex items-end px-4 md:px-16 overflow-hidden">
-            <div className="absolute inset-0 z-0">
-              {data.thumbnailUrl ? (
-                <img src={data.thumbnailUrl} alt={data.title} className="w-full h-full object-cover opacity-40" />
-              ) : (
-                <div className="w-full h-full bg-zinc-900" />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/60 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
+          <Navbar />
+          <MovieHero movie={details}
+            resume={resumeProgress && resumeProgress.percentage < 99.5 ? { ...resumeProgress, duration: (parseRuntimeMinutes(startEpisode.duration) ?? 0) * 60 } : null}
+            onPlay={() => start(startEpisode)}
+            onTrailer={details.trailerUrl ? () => setClip({ title: `${data.title} — Trailer`, videoUrl: details.trailerUrl!, thumbnailUrl: data.thumbnailUrl, description: null, duration: null }) : undefined}
+            seriesInfo={{ seasonCount: seasons.length, episodeCount: episodes.length, episodeLabel: startEpisode ? `Up next: ${startEpisode.title}` : "Episodes coming soon" }}
+          />
+          <section className="relative z-10 mx-auto max-w-7xl px-6 pb-16 pt-8 md:px-12 md:pt-12" aria-labelledby="episodes-heading">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-fuchsia-300">Explore the series</p><h2 id="episodes-heading" className="text-2xl font-bold">Episodes <span className="ml-2 text-sm font-normal text-neutral-500">{currentSeason?.episodes.length ?? 0} available</span></h2></div>
+              {seasons.length > 0 && <label className="relative block w-full text-sm text-neutral-400 sm:w-auto sm:max-w-sm"><span className="sr-only">Select season</span><select value={Math.min(activeSeason, seasons.length - 1)} onChange={(event) => setActiveSeason(Number(event.target.value))} className="w-full appearance-none truncate rounded-xl border border-white/10 bg-[#17131e] py-3 pl-4 pr-12 text-sm font-semibold text-white outline-none transition hover:border-fuchsia-400/40 focus-visible:ring-2 focus-visible:ring-fuchsia-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080b]">{seasons.map((season: any, index: number) => <option key={season.id} value={index}>Season {season.number ?? index + 1}{season.title ? ` — ${season.title}` : ""}</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /></label>}
             </div>
-
-            {/* Back button */}
-            <nav className="fixed top-0 left-0 w-full z-50 flex items-center gap-4 px-8 py-5" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)" }}>
-              <button onClick={() => router.back()} className="flex items-center gap-3 group text-white">
-                <span className="w-5 h-5 group-hover:text-[#e50914] transition-colors">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-full h-full">
-                    <path d="M19 12H5M12 19l-7-7 7-7" />
-                  </svg>
-                </span>
-                <span className="text-white/80 text-sm font-medium group-hover:text-white transition-colors">Back</span>
-              </button>
-            </nav>
-
-            <div className="relative z-10 max-w-2xl mb-10 mt-20">
-              <h1 className="text-4xl md:text-6xl font-extrabold mb-3 drop-shadow-xl">{data.title}</h1>
-              <div className="flex items-center gap-4 mb-4 text-sm font-semibold">
-                {data.releaseYear && <span className="text-gray-400">{data.releaseYear}</span>}
-                <span className="text-gray-400">
-                  {seasons.length} {seasons.length === 1 ? "Season" : "Seasons"}
-                </span>
-                {data.rating && (
-                  <span className="border border-gray-500 px-2 py-0.5 text-[10px] rounded-sm">{data.rating}</span>
-                )}
-              </div>
-              <p className="text-gray-200 text-base md:text-lg leading-snug mb-6 drop-shadow-md line-clamp-3">
-                {data.description}
-              </p>
-              {data.genre && (
-                <p className="text-gray-400 text-sm">
-                  <span className="text-gray-500">Genre:</span> {data.genre}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Season Tabs + Episodes */}
-          <div className="px-4 md:px-16 pb-24">
-            {seasons.length > 1 && (
-              <div className="flex gap-2 mb-6 overflow-x-auto scrollbar-hide">
-                {seasons.map((season: any, idx: number) => (
-                  <button
-                    key={season.id}
-                    onClick={() => setActiveSeason(idx)}
-                    className={`px-4 py-2 rounded-md text-sm font-semibold whitespace-nowrap transition ${
-                      activeSeason === idx ? "bg-[#e50914] text-white" : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
-                    }`}
-                  >
-                    Season {season.number}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {currentSeason ? (
-              <div className="space-y-3">
-                {currentSeason.episodes.map((episode: any) => {
-                  const episodeTitle = `${data.title} — S${currentSeason.number}:E${episode.number} ${episode.title}`;
-                  const episodeLabel = `S${currentSeason.number}:E${episode.number} — ${episode.title}`;
-                  const progress = savedTimes[episode.id];
-                  const hasSaved = progress && progress.currentTime > 5;
-
-                  return (
-                    <div
-                      key={episode.id}
-                      onClick={() => playEpisode(episode.videoUrl, episodeTitle, episode.id, currentSeason.id, episodeLabel)}
-                      className="relative flex items-center gap-4 bg-zinc-800/60 hover:bg-zinc-700/80 rounded-lg p-4 cursor-pointer transition group overflow-hidden"
-                    >
-                      {hasSaved && (
-                        <div className="absolute bottom-0 left-0 h-[3px] w-full bg-zinc-600">
-                          <div
-                            className="h-full bg-[#e50914] transition-all"
-                            style={{ width: `${Math.min(100, progress.percentage)}%` }}
-                          />
-                        </div>
-                      )}
-                      <div className="w-10 h-10 rounded-full bg-zinc-700 group-hover:bg-[#e50914] flex items-center justify-center flex-shrink-0 transition">
-                        <FaPlay size={14} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm text-gray-400">Episode {episode.number}</p>
-                        <p className="font-semibold truncate">{episode.title}</p>
-                        {hasSaved && progress.percentage < 99.5 && (
-                          <p className="text-xs text-yellow-400 mt-0.5">
-                            Resume from {Math.floor(progress.currentTime / 60)}m {Math.floor(progress.currentTime % 60)}s
-                          </p>
-                        )}
-                      </div>
-                      {episode.duration && (
-                        <span className="text-gray-500 text-sm flex-shrink-0">{episode.duration}</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-gray-500 text-sm">No episodes available.</p>
-            )}
-          </div>
+            {currentSeason?.title && <p className="mb-5 text-sm text-neutral-400">{currentSeason.title}{currentSeason.duration ? ` · ${currentSeason.duration}` : ""}</p>}
+            {currentSeason?.episodes.length ? <div className="grid gap-3">
+              {currentSeason.episodes.map((episode: any, index: number) => {
+                const progress = savedTimes[episode.id];
+                const hasSaved = progress?.currentTime > 5 && progress.percentage < 99.5;
+                return <button type="button" key={episode.id} onClick={() => start({ ...episode, season: currentSeason })} className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 text-left transition hover:border-fuchsia-500/30 hover:bg-fuchsia-500/[0.06] focus-visible:outline-fuchsia-400 md:gap-6 md:p-5">
+                  <span className="hidden w-6 text-center text-sm font-semibold text-neutral-600 sm:block">{String(episode.number ?? index + 1).padStart(2, "0")}</span>
+                  {currentSeason.thumbnailUrl && <img src={currentSeason.thumbnailUrl} alt="" className="hidden aspect-video w-28 rounded-lg object-cover md:block" />}
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-fuchsia-500/10 text-fuchsia-300 ring-1 ring-fuchsia-500/20 transition group-hover:bg-fuchsia-500 group-hover:text-white"><FaPlay size={14} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Episode {episode.number ?? index + 1}</span><span className="mt-1 block font-semibold text-white">{episode.title}</span>{hasSaved && <span className="mt-1 block text-xs text-fuchsia-300">Resume from {Math.floor(progress.currentTime / 60)}m {Math.floor(progress.currentTime % 60)}s</span>}</span>
+                  {episode.duration && <span className="shrink-0 text-xs text-neutral-400">{episode.duration}</span>}
+                  {progress && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white/5"><span className="block h-full bg-gradient-to-r from-fuchsia-500 to-violet-500" style={{ width: `${Math.max(0, Math.min(100, progress.percentage))}%` }} /></span>}
+                </button>;
+              })}
+            </div> : <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center text-sm text-neutral-400">No episodes available for this season yet.</div>}
+          </section>
+          <MovieDetailSections movie={details} onPlayClip={setClip} seriesFacts={[{ label: "Seasons", value: String(seasons.length) }, { label: "Episodes", value: String(episodes.length) }, ...(data.rating ? [{ label: "Rated", value: data.rating }] : []), ...(data.releaseYear ? [{ label: "Released", value: String(data.releaseYear) }] : [])]} />
+          <Footer />
         </>
       )}
     </div>

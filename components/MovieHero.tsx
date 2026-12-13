@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Check, Clapperboard, Play, Plus, Share2, ThumbsUp } from "lucide-react";
 
@@ -19,6 +19,7 @@ interface MovieHeroProps {
   resume: ResumeInfo | null;
   onPlay: () => void;
   onTrailer?: () => void;
+  seriesInfo?: { seasonCount: number; episodeCount: number; episodeLabel?: string };
 }
 
 const NEW_RELEASE_DAYS = 14;
@@ -64,7 +65,9 @@ const IconButton = ({
   </button>
 );
 
-const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer }) => {
+const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer, seriesInfo }) => {
+  const heroRef = useRef<HTMLElement>(null);
+  const animateScroll = !!seriesInfo;
   const [entered, setEntered] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
@@ -146,6 +149,39 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
     setPosterFailed(false);
   }, [movie.id]);
 
+  // Animate the hero inside a stable wrapper so scrolling cannot change its
+  // measured height or pull the episode controls into the transformed layer.
+  useEffect(() => {
+    const hero = heroRef.current;
+    const wrapper = hero?.parentElement;
+    if (!animateScroll || !hero || !wrapper) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const progress = reducedMotion.matches ? 0 : Math.min(1, Math.max(0, -wrapper.getBoundingClientRect().top / Math.max(wrapper.offsetHeight, 1)));
+      hero.style.transform = `translate3d(${-5 * progress}vw, 0, 0) scale(${1 - progress * 0.4})`;
+      hero.style.opacity = String(1 - progress * 0.7);
+      hero.style.borderRadius = `${progress * 32}px`;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    reducedMotion.addEventListener("change", schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      reducedMotion.removeEventListener("change", schedule);
+      hero.style.transform = "";
+      hero.style.opacity = "";
+      hero.style.borderRadius = "";
+    };
+  }, [animateScroll]);
+
   const reveal = (delay: number): React.CSSProperties | undefined =>
     entered ? { animation: `revealUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s forwards` } : undefined;
 
@@ -171,12 +207,13 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
   const remainingMinutes = resume ? Math.round((resume.duration - resume.currentTime) / 60) : 0;
   const remainingLabel = remainingMinutes >= 1 ? `${formatRuntime(remainingMinutes)} remaining` : "Almost done";
 
-  const meta = [movie.year && String(movie.year), movie.duration, movie.genre].filter(
+  const meta = [movie.year && String(movie.year), seriesInfo ? `${seriesInfo.seasonCount} ${seriesInfo.seasonCount === 1 ? "Season" : "Seasons"}` : movie.duration, movie.genre].filter(
     (item): item is string => !!item
   );
 
   return (
-    <section className="relative isolate flex min-h-[88vh] w-full items-end overflow-hidden">
+    <div className="relative">
+    <section ref={heroRef} style={animateScroll ? { transformOrigin: "center top", willChange: "transform, opacity" } : undefined} className="relative isolate flex min-h-[88vh] w-full items-end overflow-hidden">
       {/* ── Backdrop ── */}
       <div className="absolute inset-0 -z-10">
         {movie.thumbnailUrl && !backdropFailed ? (
@@ -195,7 +232,7 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
         <div className="aurora-blob-2 absolute -top-[15%] right-[5%]" />
       </div>
 
-      <div className="mx-auto grid w-full max-w-7xl items-end gap-12 px-6 pb-16 pt-32 md:px-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:pb-20">
+      <div className={`mx-auto grid w-full max-w-7xl items-end gap-12 px-6 pb-16 pt-32 md:px-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:pb-20 ${seriesInfo ? "lg:pt-40" : ""}`}>
         {/* ── Left: title + actions ── */}
         <div className="max-w-3xl">
           {tags.length > 0 && (
@@ -245,10 +282,11 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
             <button
               type="button"
               onClick={onPlay}
-              className="btn-rotate-border relative flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-fuchsia-500/30 transition-all duration-300 hover:scale-105 hover:shadow-fuchsia-500/50 active:scale-95"
+              disabled={!!seriesInfo && seriesInfo.episodeCount === 0}
+              className="disabled:cursor-not-allowed disabled:opacity-50 btn-rotate-border relative flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-fuchsia-500/30 transition-all duration-300 hover:scale-105 hover:shadow-fuchsia-500/50 active:scale-95"
             >
               <Play className="h-5 w-5 fill-white" />
-              {resume ? "Resume" : "Watch Now"}
+              {seriesInfo?.episodeCount === 0 ? "Coming Soon" : resume ? "Resume" : seriesInfo ? "Start Watching" : "Watch Now"}
             </button>
 
             {onTrailer && (
@@ -262,9 +300,9 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
               </button>
             )}
 
-            <IconButton label={isFavourite ? "Remove from My List" : "Add to My List"} active={isFavourite} onClick={toggleFavourite}>
+            {!seriesInfo && <IconButton label={isFavourite ? "Remove from My List" : "Add to My List"} active={isFavourite} onClick={toggleFavourite}>
               {isFavourite ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
-            </IconButton>
+            </IconButton>}
             <IconButton label={liked ? "Liked" : "Like"} active={liked} onClick={toggleLike}>
               <ThumbsUp className={`h-5 w-5 ${liked ? "fill-fuchsia-300/30" : ""}`} />
             </IconButton>
@@ -326,12 +364,13 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer 
               />
             </div>
             <p className="mt-2 text-[11px] text-neutral-400">
-              {resume ? remainingLabel : "Start from the beginning"}
+              {seriesInfo ? (seriesInfo.episodeLabel || `${seriesInfo.episodeCount} episodes available`) : resume ? remainingLabel : "Start from the beginning"}
             </p>
           </div>
         </div>
       </div>
     </section>
+    </div>
   );
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import useCurrentUser from "@/hooks/useCurrentUser";
+import { Settings } from "lucide-react";
 import { useSelectionStore } from "@/zustand/useSelectStore";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/router";
@@ -38,6 +38,13 @@ const AccountMenu: React.FC<AccountMenuProps> = ({ visible }) => {
           </div>
         </div>
 
+        <button
+          onClick={() => router.push(profile ? `/account-settings?profileId=${profile.id}` : "/account-settings")}
+          className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-neutral-300 transition hover:bg-white/5 hover:text-white"
+        >
+          <Settings className="h-5 w-5 text-neutral-400" />
+          Account Settings
+        </button>
         {/* Switch Profiles */}
         <button
           onClick={() => router.push("/profiles")}

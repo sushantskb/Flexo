@@ -19,6 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const series = await prismadb.series.findUnique({
       where: { id: seriesId },
       include: {
+        region: true,
         seasons: {
           orderBy: { number: "asc" },
           include: {

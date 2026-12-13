@@ -18,6 +18,7 @@ import { CastMember, MovieDetails, MovieExtra } from "@/lib/movieDetails";
 interface MovieDetailSectionsProps {
   movie: MovieDetails;
   onPlayClip: (clip: MovieExtra) => void;
+  seriesFacts?: { label: string; value: string }[];
 }
 
 type Falsy = false | null | undefined | 0 | "";
@@ -115,7 +116,7 @@ const CastCard = ({ member }: { member: CastMember }) => {
 
 /* ── Sections ────────────────────────────────────────────────────────────── */
 
-const MovieDetailSections: React.FC<MovieDetailSectionsProps> = ({ movie, onPlayClip }) => {
+const MovieDetailSections: React.FC<MovieDetailSectionsProps> = ({ movie, onPlayClip, seriesFacts }) => {
   const [showFullCast, setShowFullCast] = useState(false);
   const [showAllLanguages, setShowAllLanguages] = useState(false);
 
@@ -132,7 +133,7 @@ const MovieDetailSections: React.FC<MovieDetailSectionsProps> = ({ movie, onPlay
       ]);
 
   const hasProduction = !!(movie.studio || movie.budget);
-  const glance = compact([
+  const glance = seriesFacts ?? compact([
     movie.duration && { label: "Runtime", value: movie.duration },
     movie.maturityRating && { label: "Rated", value: movie.maturityRating },
     {

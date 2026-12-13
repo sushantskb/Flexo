@@ -28,3 +28,13 @@ must have at least one total hour to appear. Set `TRENDING_MIN_VIEWER_MINUTES`
 and `TRENDING_MIN_TOTAL_HOURS` in the app environment to change those limits.
 Watch time before this counter was added cannot be reconstructed from saved
 playback positions.
+
+Video hosting can now be switched through the admin's **Video Hosting** page.
+The viewer reads the encrypted active Bunny configuration from the shared
+MongoDB database when signing URLs. Set the same persistent
+`BUNNY_CONFIG_ENCRYPTION_KEY` on the admin and viewer deployments (or keep their
+fallback auth secrets identical). The existing Bunny environment variables
+remain the initial configuration until the first successful migration. See
+`../Flexo-admin/CONFIGURATION.md` for migration setup and behavior. The admin's
+schema remains canonical and must be published before a standalone viewer
+build fetches it.

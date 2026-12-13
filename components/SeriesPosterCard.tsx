@@ -42,7 +42,7 @@ const SeriesPosterCard: React.FC<SeriesPosterCardProps> = ({ data, style, classN
 
         <img
           className="w-full h-full object-cover"
-          src={data.thumbnailUrl || "/placeholder.jpg"}
+          src={data.posterUrl?.trim() || data.thumbnailUrl || "/placeholder.jpg"}
           alt={data.title || "Thumbnail"}
         />
 

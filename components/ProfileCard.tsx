@@ -3,7 +3,7 @@
 import { useSelectionStore } from "@/zustand/useSelectStore";
 import Image from "next/image";
 import { useRouter } from "next/router";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 type ProfileProps = {
   profile: {
@@ -79,18 +79,31 @@ export default function ProfileCard({
           </div>
         )}
 
+        <button
+          type="button"
+          aria-label={`Edit ${profile.name}`}
+          title={`Edit ${profile.name}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(profile.isUser ? "/account-settings" : `/account-settings?profileId=${profile.id}`);
+          }}
+          className="absolute bottom-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/70 text-white shadow-lg backdrop-blur-md transition hover:bg-fuchsia-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+        >
+          <Pencil size={14} />
+        </button>
         {/* Delete button (manage mode) */}
         {isManaging && !profile.isUser && (
           <button
             onClick={handleDelete}
-            className="absolute top-2 right-2 w-7 h-7 bg-red-600 hover:bg-red-500 rounded-full flex items-center justify-center shadow-md transition-colors"
+            aria-label={`Delete ${profile.name}`}
+            className="absolute z-20 top-2 right-2 w-7 h-7 bg-red-600 hover:bg-red-500 rounded-full flex items-center justify-center shadow-md transition-colors"
           >
             <Trash2 size={13} className="text-white" />
           </button>
         )}
 
         {/* Hover overlay */}
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-200" />
+        <div className="pointer-events-none absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-200" />
       </div>
 
       {/* Name */}
