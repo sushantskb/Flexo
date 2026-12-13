@@ -1,19 +1,24 @@
 "use client";
+import { useCatalogueRefresh } from "@/hooks/useCatalogueRefresh";
 
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { AiOutlineArrowLeft } from "react-icons/ai";
 import { Plus, Save, Loader2 } from "lucide-react";
 import { useToast } from "@/components/Toast";
+import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
+import DraftStatus from "@/components/DraftStatus";
+import { UploadDraftScope } from "@/components/UploadDraftScope";
 import { useRouter } from "next/router";
 
 import useGetRegions from "@/hooks/useRegions";
 import useCurrentUser from "@/hooks/useCurrentUser";
-import { useSeriesStore, SeriesEpisode, SeriesSeason, SeriesFormData } from "@/zustand/useSeriesStore";
+import type { SeriesEpisode, SeriesSeason, SeriesFormData } from "@/zustand/useSeriesStore";
 import VideoUploader from "@/components/VideoUploader";
 import ImageUploader from "@/components/ImageUploader";
 import BulkUploadTab from "@/components/BulkUploadTab";
 import CatalogueMetadataFields from "@/components/CatalogueMetadataFields";
+import { normalizeSeriesDraft, mergeMappedEpisodes, seriesDraftErrors } from "@/lib/seriesDraft";
 import { emptyCatalogueMetadata } from "@/lib/catalogueMetadata";
 
 const emptyEpisode = (): SeriesEpisode => ({
@@ -38,54 +43,17 @@ export default function AdminSeriesPage() {
   const { data: currentUser } = useCurrentUser();
   const { data: regionsData } = useGetRegions();
 
-  const {
-    seriesData,
-    setSeriesData,
-    isSubmitting,
-    setSubmitting,
-    isPublishing,
-    setPublishing,
-    reset,
-  } = useSeriesStore();
+  const [isPublishing, setPublishing] = useState(false);
 
   const toast = useToast();
+  const refreshCatalogue = useCatalogueRefresh();
 
   const [form, setForm] = useState(emptyForm);
   const [seasons, setSeasons] = useState<SeriesSeason[]>([]);
   const [activeTab, setActiveTab] = useState<"manual" | "bulk">("manual");
-  const [draftLoaded, setDraftLoaded] = useState(false);
-
-  // Hydrate from localStorage on mount
-  useEffect(() => {
-    const savedDraft = localStorage.getItem("flexo-admin-series-draft");
-    let restored = seriesData;
-    if (savedDraft) {
-      try {
-        restored = JSON.parse(savedDraft);
-      } catch {
-        localStorage.removeItem("flexo-admin-series-draft");
-      }
-    }
-    if (restored) {
-      setForm({
-        title: restored.title || "",
-        description: restored.description || "",
-        genre: restored.genre || "",
-        regionId: restored.regionId || "",
-        trailerId: restored.trailerId || "",
-        thumbnailUrl: restored.thumbnailUrl || "",
-        metadata: restored.metadata || emptyCatalogueMetadata(),
-      });
-      if (restored.seasons?.length) {
-        setSeasons(restored.seasons);
-      }
-    }
-    setDraftLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (draftLoaded) localStorage.setItem("flexo-admin-series-draft", JSON.stringify({ ...form, seasons }));
-  }, [draftLoaded, form, seasons]);
+  const draft = useServerDraft("series:new", { form, seasons, activeTab }, (saved) => {
+    setForm({ ...emptyForm, ...saved.form }); setSeasons(normalizeSeriesDraft(saved.seasons || [])); setActiveTab(saved.activeTab || "manual");
+  });
 
   const addSeason = () => {
     setSeasons((prev) => [
@@ -122,78 +90,35 @@ export default function AdminSeriesPage() {
   };
 
   const handleSaveBulk = async (params: {
-    isNewSeason: boolean;
-    seasonNumber?: number;
+    isNewSeason: boolean; seasonNumber?: number;
     episodes: { title: string; videoId: string; duration: string }[];
   }) => {
-    if (params.isNewSeason) {
-      const nextNumber = seasons.length + 1;
-      setSeasons((prev) => [
-        ...prev,
-        {
-          number: nextNumber,
-          episodes: params.episodes.map((ep, idx) => ({
-            number: idx + 1,
-            title: ep.title,
-            videoId: ep.videoId,
-            duration: ep.duration,
-          })),
-        },
-      ]);
-    } else if (params.seasonNumber) {
-      setSeasons((prev) => {
-        const next = [...prev];
-        const sIdx = params.seasonNumber! - 1;
-        const startNum = next[sIdx].episodes.length + 1;
-        next[sIdx] = {
-          ...next[sIdx],
-          episodes: [
-            ...next[sIdx].episodes,
-            ...params.episodes.map((ep, idx) => ({
-              number: startNum + idx,
-              title: ep.title,
-              videoId: ep.videoId,
-              duration: ep.duration,
-            })),
-          ],
-        };
-        return next;
-      });
-    }
-    setActiveTab("manual");
+    const next = mergeMappedEpisodes(seasons, params);
+    setSeasons(next); setActiveTab("manual");
+    await draft.flush({ form, seasons: next, activeTab: "manual" });
   };
 
-  // Phase 1: persist to localStorage
-  const handleSaveProgress = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      setSeriesData({ ...form, seasons });
-      toast.success("Progress saved! You can safely refresh the page.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Phase 2: publish to API
   const handlePublish = async () => {
-    if (!seriesData) { toast.error("Please save your progress first."); return; }
-
     setPublishing(true);
     try {
+      const readySeasons = normalizeSeriesDraft(seasons);
+      const errors = seriesDraftErrors(readySeasons);
+      if (errors.length) throw new Error(errors[0]);
+      setSeasons(readySeasons);
+      await flushDraftScope("series:new");
+      const receipt = await draft.flush({ form, seasons: readySeasons, activeTab });
       const response = await axios.post(
         "/api/admin/series",
-        { ...form, seasons }
+        { ...form, seasons: readySeasons, draft: receipt }
       );
       if (response.status === 200 || response.status === 201) {
         toast.success("Series published successfully!");
-        reset();
-        localStorage.removeItem("flexo-admin-series-draft");
+        draft.stop();
+        await refreshCatalogue();
         router.push("/admin");
       }
     } catch (err) {
-      console.error(err);
-      toast.error(axios.isAxiosError(err) ? err.response?.data?.message || "Error publishing series. Please try again." : "Error publishing series. Please try again.");
+      toast.error(axios.isAxiosError(err) ? err.response?.data?.message || "Error publishing series. Please try again." : err instanceof Error ? err.message : "Error publishing series. Please try again.");
     } finally {
       setPublishing(false);
     }
@@ -204,6 +129,7 @@ export default function AdminSeriesPage() {
   const labelCls = "text-sm font-medium text-[#a1a1a6]";
 
   return (
+    <UploadDraftScope.Provider value="series:new">
     <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-4xl mx-auto">
 
@@ -224,7 +150,9 @@ export default function AdminSeriesPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSaveProgress} className="space-y-6">
+        <DraftStatus status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
+        <form onSubmit={(event) => { event.preventDefault(); void handlePublish(); }} className="space-y-6">
+          <fieldset disabled={!draft.ready || isPublishing} className="space-y-6">
 
           {/* Series details Card */}
           <div className="admin-panel glass-surface rounded-xl border border-white/10 p-5 sm:p-8 space-y-6 ">
@@ -281,7 +209,7 @@ export default function AdminSeriesPage() {
             <div className="pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className={`${labelCls} block`}>Series Trailer</label>
-                <VideoUploader onSuccess={(id) => setForm({ ...form, trailerId: id })} />
+                <VideoUploader onSuccess={(id) => setForm((previous) => ({ ...previous, trailerId: id }))} />
                 {form.trailerId && (
                   <p className="text-xs text-green-500 font-semibold">Trailer linked</p>
                 )}
@@ -293,7 +221,7 @@ export default function AdminSeriesPage() {
                     <img src={form.thumbnailUrl} alt="thumb" className="w-full h-full object-cover" />
                   </div>
                 )}
-                <ImageUploader onSuccess={(url) => setForm({ ...form, thumbnailUrl: url })} />
+                <ImageUploader onSuccess={(url) => setForm((previous) => ({ ...previous, thumbnailUrl: url }))} />
                 {form.thumbnailUrl && (
                   <p className="text-xs text-green-500 font-semibold">Thumbnail linked</p>
                 )}
@@ -391,7 +319,7 @@ export default function AdminSeriesPage() {
             ) : (
               currentUser?.email && (
                 <BulkUploadTab
-                  existingSeasons={seasons.map((s) => ({ number: s.number }))}
+                  existingSeasons={seasons.map((s) => ({ number: s.number, episodeCount: s.episodes.filter((episode) => episode.title.trim() || episode.videoId || episode.duration.trim()).length }))}
                   userEmail={currentUser.email}
                   onSave={handleSaveBulk}
                 />
@@ -399,34 +327,24 @@ export default function AdminSeriesPage() {
             )}
           </div>
 
-          {/* Action Buttons */}
           <div className="flex gap-4 pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex items-center gap-2 glass-inset hover:bg-white/15 border border-zinc-700 disabled:opacity-50 px-8 py-3 rounded font-medium text-sm   transition-colors duration-150"
-            >
-              {isSubmitting ? (
-                <><Loader2 size={15} className="animate-spin" /> Saving...</>
-              ) : (
-                <><Save size={15} /> Save Progress</>
-              )}
-            </button>
             <button
               type="button"
               onClick={handlePublish}
-              disabled={isPublishing || !seriesData}
+              disabled={isPublishing || !draft.ready}
               className="admin-primary-action flex items-center gap-2 bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-medium text-sm   transition-colors duration-150 "
             >
               {isPublishing ? (
                 <><Loader2 size={15} className="animate-spin" /> Publishing...</>
               ) : (
-                <><Save size={15} /> Final Publish</>
+                <><Save size={15} /> Publish Series</>
               )}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>
+    </UploadDraftScope.Provider>
   );
 }

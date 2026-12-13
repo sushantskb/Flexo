@@ -50,6 +50,10 @@ export default function AdminDashboard() {
           </div>
         </section>
 
+        <Link href="/admin/video-hosting" className="glass-surface mt-10 flex items-center justify-between gap-5 rounded-2xl p-6">
+          <div><h2 className="text-xl font-medium">Video hosting</h2><p className="mt-2 text-sm text-[#bbb8c5]">Transfer your Bunny library and switch hosting from the admin.</p></div>
+          <ArrowRight size={20} className="shrink-0" />
+        </Link>
         <section aria-labelledby="manage-heading" className="mt-12">
           <div className="mb-5 flex items-center justify-between gap-4">
             <h2 id="manage-heading" className="text-xl font-medium">Manage</h2>

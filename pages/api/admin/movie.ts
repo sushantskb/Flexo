@@ -1,9 +1,11 @@
+import { publishDraft, DraftError } from "@/lib/adminDrafts";
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import signHlsUrl from "@/lib/generateHSL";
 import serverAuth from "@/lib/serverAuth";
 import { MetadataValidationError, movieMetadataData } from "@/lib/catalogueMetadataServer";
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
 ) {
@@ -40,7 +42,7 @@ export default async function handler(
     const trailerUrl = trailerId ? await signHlsUrl(trailerId) : null;
     const metadata = await movieMetadataData(req.body.metadata);
 
-    await prismadb.movie.create({
+    const movie = await publishDraft(currentUser.id, "movie:new", req.body.draft, async (tx) => tx.movie.create({
       data: {
         title,
         description,
@@ -52,11 +54,14 @@ export default async function handler(
         regionId,
         ...metadata,
       },
-    });
-    return res.status(201).json("Movie published successfully");
+    }));
+    return res.status(201).json(movie);
   } catch (error) {
+    if (error instanceof DraftError) return res.status(error.status).json({ message: error.message });
     if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error(error);
     return res.status(500).end();
   }
 }
+
+export default withBunnyMigrationGuard(handler);

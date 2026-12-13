@@ -1,9 +1,13 @@
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
+import prismadb from "@/lib/prismadb";
+import { draftId } from "@/lib/adminDrafts";
+import { getBunnyConfig } from "@/lib/bunnyConfig";
 import serverAuth from "@/lib/serverAuth";
 import axios from "axios";
 import crypto from "crypto";
 import { NextApiRequest, NextApiResponse } from "next";
 
-export default async function handler(
+async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
@@ -14,36 +18,51 @@ export default async function handler(
 
         const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
         if (!title) return res.status(400).json({ error: "Choose a video with a valid filename." });
-        await serverAuth(req);
+        const { currentUser } = await serverAuth(req);
 
-        const libraryId = process.env.BUNNY_LIBRARY_ID?.trim();
-        const apiKey = process.env.BUNNY_API_KEY?.trim();
-        if (!libraryId || !apiKey) {
-            return res.status(503).json({ error: "Video upload is not configured on this server. Restart the server after updating its environment." });
+        const { libraryId, apiKey } = await getBunnyConfig();
+
+        const scope = typeof req.body.scope === "string" ? req.body.scope : "series:new";
+        draftId(currentUser.id, scope);
+        const file = req.body.file;
+        if (!file || typeof file.name !== "string" || !Number.isFinite(file.size) || file.size <= 0 || !Number.isFinite(file.lastModified)) return res.status(400).json({ error: "Select a valid local video file." });
+        const fingerprint = crypto.createHash("sha256").update(JSON.stringify([file.name, file.size, file.lastModified])).digest("hex");
+        const previous = await prismadb.adminUpload.findFirst({ where: { ownerId: currentUser.id, scope, fingerprint, libraryId } });
+        let videoId = previous?.id;
+        if (!videoId) {
+          const videoResponse = await axios.post(`https://video.bunnycdn.com/library/${libraryId}/videos`, { title }, { headers: { AccessKey: apiKey, "Content-Type": "application/json" } });
+          videoId = videoResponse.data.guid;
+          if (typeof videoId !== "string") throw new Error("Bunny did not return a video ID.");
+          await prismadb.adminUpload.create({ data: { id: videoId, ownerId: currentUser.id, scope, fingerprint, libraryId } });
         }
 
-        const videoResponse = await axios.post(
-            `https://video.bunnycdn.com/library/${libraryId}/videos`,
-            { title },
-            {
-                headers: {
-                    AccessKey: apiKey,
-                    "Content-Type": "application/json",
-                },
-            }
-        );
-
-        const videoId = videoResponse.data.guid;
-
-        const expires = Math.floor(Date.now() / 1000) + 3600;
+        const expires = Math.floor(Date.now() / 1000) + 86400;
 
         const signature = crypto
             .createHash("sha256")
             .update(libraryId + apiKey + expires + videoId)
             .digest("hex");
 
+        let uploadedBytes = previous?.completed ? file.size : 0;
+        let uploadUrl = previous?.uploadUrl || undefined;
+        if (uploadUrl && !previous?.completed) {
+          const head = await axios.head(uploadUrl, {
+            headers: { AuthorizationSignature: signature, AuthorizationExpire: String(expires), VideoId: videoId, LibraryId: libraryId, "Tus-Resumable": "1.0.0" },
+            timeout: 10000, validateStatus: () => true,
+          });
+          if (head.status === 404 || head.status === 410) {
+            uploadUrl = undefined;
+            await prismadb.adminUpload.update({ where: { id: videoId }, data: { uploadUrl: null } });
+          } else if (head.status >= 200 && head.status < 300) {
+            const offset = Number(head.headers["upload-offset"]);
+            if (Number.isFinite(offset) && offset >= 0 && offset <= file.size) uploadedBytes = offset;
+          } else return res.status(502).json({ error: `Bunny could not resume the saved upload (HTTP ${head.status}). Your saved chunks have been kept.` });
+        }
         return res.json({
             videoId,
+            uploadUrl,
+            uploadedBytes,
+            completed: previous?.completed || false,
             libraryId,
             signature,
             expires,
@@ -58,3 +77,5 @@ export default async function handler(
         });
     }
 }
+
+export default withBunnyMigrationGuard(handler);

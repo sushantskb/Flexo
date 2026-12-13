@@ -7,6 +7,7 @@ const items = [
   { label: "Overview", href: "/admin" },
   { label: "Movies", href: "/admin/movies" },
   { label: "Series", href: "/admin/manage-series" },
+  { label: "Video Hosting", href: "/admin/video-hosting" },
   { label: "Regions", href: "/admin/add-regions" },
 ];
 

@@ -1,10 +1,13 @@
+import { normalizeSeriesDraft, seriesDraftErrors } from "@/lib/seriesDraft";
+import { publishDraft, DraftError } from "@/lib/adminDrafts";
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import signHlsUrl from "@/lib/generateHSL";
 import serverAuth from "@/lib/serverAuth";
 import { MetadataValidationError, seriesMetadataData } from "@/lib/catalogueMetadataServer";
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
     return res.status(405).end();
   }
@@ -13,20 +16,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { currentUser } = await serverAuth(req);
     if (currentUser.role !== "admin") return res.status(403).json({ message: "Unauthorized" });
 
-    const { title, description, trailerId, thumbnailUrl, genre, releaseYear, cast, rating, regionId, seasons } =
+    const { title, description, trailerId, thumbnailUrl, genre, releaseYear, cast, rating, regionId, seasons: rawSeasons } =
       req.body;
 
-    if (!title || !description || !trailerId || !genre || !regionId || !seasons) {
+    if (!title || !description || !trailerId || !genre || !regionId || !rawSeasons) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
+    if (!Array.isArray(rawSeasons) || rawSeasons.some((season: any) => !season || !Array.isArray(season.episodes) || season.episodes.some((episode: any) => !episode || typeof episode !== "object"))) return res.status(400).json({ message: "Invalid season and episode data." });
+    const seasons = normalizeSeriesDraft(rawSeasons);
+    const errors = seriesDraftErrors(seasons);
+    if (errors.length) return res.status(400).json({ message: errors[0], errors });
     const trailerUrl = trailerId ? await signHlsUrl(trailerId) : null;
     const metadata = await seriesMetadataData(req.body.metadata ?? {
       releaseYear, maturityRating: rating,
       cast: Array.isArray(cast) ? cast.map((name: string) => ({ name })) : [],
     });
 
-    const series = await prismadb.series.create({
+    const series = await publishDraft(currentUser.id, "series:new", req.body.draft, async (tx) => tx.series.create({
       data: {
         title,
         description,
@@ -56,12 +63,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           include: { episodes: true },
         },
       },
-    });
+    }));
 
     return res.status(201).json(series);
   } catch (error) {
+    if (error instanceof DraftError) return res.status(error.status).json({ message: error.message });
     if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error("Error creating series:", error);
     return res.status(500).end();
   }
 }
+
+export default withBunnyMigrationGuard(handler);

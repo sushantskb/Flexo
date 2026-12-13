@@ -211,3 +211,67 @@ model WatchProgress {
   @@unique([profileId, movieId])
   @@unique([userId, movieId])
 }
+
+// Shared by the viewer and admin; secrets are encrypted before persistence.
+model BunnyConfiguration {
+  id              String   @id @map("_id")
+  encryptedConfig String
+  updatedAt       DateTime @updatedAt
+}
+
+// One resumable migration at a time. Items retain the old-to-new GUID mapping.
+model BunnyMigration {
+  id                String   @id @map("_id")
+  runId             String
+  sourceConfig      String
+  destinationConfig String
+  status            String
+  allowMp4          Boolean  @default(false)
+  nextPage          Int      @default(1)
+  lastError         String?
+  lockToken         String?
+  lockUntil         DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model BunnyMigrationItem {
+  id         String   @id @map("_id")
+  runId      String
+  oldId      String
+  newId      String?
+  title      String
+  status     String   @default("pending")
+  sourceKind String?
+  importSubmittedAt DateTime?
+  lastError  String?
+  updatedAt  DateTime @updatedAt
+
+  @@index([runId, status, updatedAt])
+}
+
+model AdminDraft {
+  id          String   @id @map("_id")
+  ownerId     String   @db.ObjectId
+  scope       String
+  data        Json
+  revision    Int      @default(1)
+  generation  String
+  publishedId String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, scope])
+}
+
+model AdminUpload {
+  id          String   @id @map("_id")
+  ownerId     String   @db.ObjectId
+  scope       String
+  fingerprint String
+  libraryId   String
+  uploadUrl   String?
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, scope, fingerprint, libraryId])
+}

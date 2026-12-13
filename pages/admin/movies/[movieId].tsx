@@ -1,6 +1,11 @@
 "use client";
+import { useCatalogueRefresh } from "@/hooks/useCatalogueRefresh";
+import { movieEditorForm } from "@/lib/catalogueEditor";
 
 import React, { useState, useEffect } from "react";
+import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
+import DraftStatus from "@/components/DraftStatus";
+import { UploadDraftScope } from "@/components/UploadDraftScope";
 import { useRouter } from "next/router";
 import axios from "axios";
 import { AiOutlineArrowLeft } from "react-icons/ai";
@@ -31,35 +36,28 @@ export default function EditMoviePage() {
     metadata: emptyCatalogueMetadata(),
   });
 
+  const draft = useServerDraft(movieData && typeof movieId === "string" ? `movie:${movieId}` : null, form, (saved) => setForm(saved));
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const refreshCatalogue = useCatalogueRefresh();
 
   useEffect(() => {
-    if (movieData) {
-      setForm({
-        title: movieData.title || "",
-        description: movieData.description || "",
-        genre: movieData.genre || "",
-        duration: movieData.duration || "",
-        regionId: movieData.regionId || "",
-        videoId: "",
-        thumbnailUrl: movieData.thumbnailUrl || "",
-        trailerId: "",
-        metadata: metadataFromRecord(movieData),
-      });
-    }
-  }, [movieData]);
+    if (movieData) draft.syncPublished(movieEditorForm(movieData));
+  }, [movieData, draft.syncPublished]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await axios.put(`/api/admin/movie/${movieId}`, form);
-      mutate();
+      await flushDraftScope(`movie:${movieId}`);
+      const receipt = await draft.flush();
+      await axios.put(`/api/admin/movie/${movieId}`, { ...form, draft: receipt });
+      const fresh = await mutate();
+      if (!fresh) throw new Error("The movie was saved, but its latest data could not be loaded. Retry to refresh it.");
+      await draft.acceptSaved(movieEditorForm(fresh));
+      await refreshCatalogue(`/api/movies/${movieId}`);
       toast.success("Movie updated successfully!");
-      router.push("/admin/movies");
     } catch (err) {
-      console.error(err);
       toast.error(axios.isAxiosError(err) ? err.response?.data?.message || "Failed to update movie. Please try again." : "Failed to update movie. Please try again.");
     } finally {
       setSaving(false);
@@ -78,6 +76,7 @@ export default function EditMoviePage() {
   }
 
   return (
+    <UploadDraftScope.Provider value={`movie:${movieId}`}>
     <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
@@ -96,8 +95,9 @@ export default function EditMoviePage() {
           </div>
         </div>
 
+        <DraftStatus editing status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
         {/* Edit Form */}
-        <form onSubmit={handleSave} className="space-y-6">
+        <form onSubmit={handleSave} className="space-y-6"><fieldset disabled={!draft.ready || saving} className="space-y-6">
           <section className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
           <div className="flex items-center gap-2 mb-2">
             <h2 className="admin-section-title">Movie details</h2>
@@ -231,13 +231,14 @@ export default function EditMoviePage() {
                 </>
               ) : (
                 <>
-                  <Save size={15} /> Save Movie
+                  <Save size={15} /> Save Changes
                 </>
               )}
             </button>
           </div>
-        </form>
+        </fieldset></form>
       </div>
     </div>
+    </UploadDraftScope.Provider>
   );
 }

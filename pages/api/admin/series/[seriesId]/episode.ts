@@ -1,9 +1,12 @@
+import { getBunnyConfig } from "@/lib/bunnyConfig";
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
+import { bunnyVideoId, deleteBunnyVideo, BunnyDeletionError } from "@/lib/bunnyVideoDeletion";
 import signHlsUrl from "@/lib/generateHSL";
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { currentUser } = await serverAuth(req);
   if (currentUser.role !== "admin") {
     return res.status(403).json({ message: "Unauthorized" });
@@ -15,40 +18,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // POST — add a new episode to a season
-  if (req.method === "POST") {
-    try {
-      const { seasonId, title, videoId, duration } = req.body;
-      if (!seasonId || !title || !videoId || !duration) {
-        return res.status(400).json({ message: "seasonId, title, videoId, duration required" });
-      }
-
-      const existingEpisodes = await prismadb.episode.findMany({ where: { seasonId } });
-      const nextNumber = existingEpisodes.length + 1;
-
-      const videoUrl = await signHlsUrl(videoId);
-
-      const episode = await prismadb.episode.create({
-        data: {
-          number: nextNumber,
-          title,
-          videoUrl,
-          duration,
-          seasonId,
-        },
-      });
-
-      const season = await prismadb.season.findUnique({ where: { id: seasonId } });
-      await prismadb.series.update({
-        where: { id: seriesId },
-        data: { lastModifiedNote: `New episode added to Season ${season?.number}` },
-      });
-
-      return res.status(201).json(episode);
-    } catch (error) {
-      console.error("Error adding episode:", error);
-      return res.status(500).end();
-    }
-  }
+  if (req.method === "POST") return res.status(409).json({ message: "Add episodes and seasons to the server draft, then use Publish Series to make them visible." });
 
   // DELETE — remove an episode
   if (req.method === "DELETE") {
@@ -56,14 +26,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { episodeId } = req.body;
       if (!episodeId) return res.status(400).json({ message: "episodeId required" });
 
+      const episode = await prismadb.episode.findFirst({
+        where: { id: episodeId, season: { seriesId } },
+      });
+      if (!episode) return res.status(404).json({ message: "Episode not found in this series" });
+      const bunnyConfig = await getBunnyConfig();
+      await deleteBunnyVideo(bunnyVideoId(episode.videoUrl, bunnyConfig.hostname), bunnyConfig);
       await prismadb.episode.delete({ where: { id: episodeId } });
 
       return res.status(200).json({ message: "Episode deleted" });
     } catch (error) {
-      console.error("Error deleting episode:", error);
-      return res.status(500).end();
+      if (error instanceof BunnyDeletionError) return res.status(502).json({ message: error.message });
+      console.error("Error deleting episode");
+      return res.status(500).json({ message: "Could not finish deleting the episode. Refresh and retry; any completed deletions have been kept." });
     }
   }
 
   return res.status(405).end();
 }
+
+export default withBunnyMigrationGuard(handler);

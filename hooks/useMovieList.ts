@@ -1,12 +1,9 @@
+import { catalogueSWR } from "@/lib/catalogueSWR";
 import fetcher from "@/lib/fetcher";
 import useSWR from "swr";
 
 const useMovieList = () => {
-  const { data, error, isLoading, mutate } = useSWR("/api/movies", fetcher, {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-  });
+  const { data, error, isLoading, mutate } = useSWR("/api/movies", fetcher, catalogueSWR);
 
   return {
     data,

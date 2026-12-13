@@ -1,4 +1,5 @@
 "use client";
+import { useCatalogueRefresh } from "@/hooks/useCatalogueRefresh";
 
 import React, { useEffect, useState } from "react";
 import axios from "axios";
@@ -9,7 +10,9 @@ import { useRouter } from "next/router";
 import useGetRegions from "@/hooks/useRegions";
 import VideoUploader from "@/components/VideoUploader";
 import ImageUploader from "@/components/ImageUploader";
-import { useMovieStore } from "@/zustand/useMovieStore";
+import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
+import DraftStatus from "@/components/DraftStatus";
+import { UploadDraftScope } from "@/components/UploadDraftScope";
 import CatalogueMetadataFields from "@/components/CatalogueMetadataFields";
 import { emptyCatalogueMetadata } from "@/lib/catalogueMetadata";
 
@@ -27,64 +30,26 @@ const emptyForm = {
 
 export default function AdminMoviesPage() {
   const router = useRouter();
-  const { movie, setMovie, clearMovie } = useMovieStore();
   const { data: regionsData } = useGetRegions();
 
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [draftLoaded, setDraftLoaded] = useState(false);
   const toast = useToast();
-
-  useEffect(() => {
-    const savedDraft = localStorage.getItem("flexo-admin-movie-draft");
-    let restored = movie;
-    if (savedDraft) {
-      try {
-        restored = JSON.parse(savedDraft);
-      } catch {
-        localStorage.removeItem("flexo-admin-movie-draft");
-      }
-    }
-    if (restored) {
-      setForm({
-        title: restored.title || "",
-        description: restored.description || "",
-        videoId: restored.videoId || "",
-        thumbnailUrl: restored.thumbnailUrl || "",
-        trailerId: restored.trailerId || "",
-        genre: restored.genre || "",
-        duration: restored.duration || "",
-        regionId: restored.regionId || "",
-        metadata: restored.metadata || emptyCatalogueMetadata(),
-      });
-    }
-    setDraftLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (draftLoaded) localStorage.setItem("flexo-admin-movie-draft", JSON.stringify(form));
-  }, [draftLoaded, form]);
-
-  // Phase 1: save uploads + form data into the store
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setMovie(form);
-    toast.success("Movie data saved! Review and click Publish.");
-    setSaving(false);
-  };
+  const refreshCatalogue = useCatalogueRefresh();
+  const draft = useServerDraft("movie:new", form, (saved) => setForm({ ...emptyForm, ...saved }));
 
   // Phase 2: send to API
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!movie) return;
     setSaving(true);
     try {
-      const response = await axios.post("/api/admin/movie", form);
+      await flushDraftScope("movie:new");
+      const receipt = await draft.flush();
+      const response = await axios.post("/api/admin/movie", { ...form, draft: receipt });
       if (response.status === 201) {
         toast.success("Movie published successfully!");
-        clearMovie();
-        localStorage.removeItem("flexo-admin-movie-draft");
+        draft.stop();
+        await refreshCatalogue();
         router.push("/admin/movies");
       }
     } catch (error) {
@@ -99,6 +64,7 @@ export default function AdminMoviesPage() {
   const labelCls = "text-sm font-medium text-[#a1a1a6]";
 
   return (
+    <UploadDraftScope.Provider value="movie:new">
     <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-4xl mx-auto">
 
@@ -119,11 +85,13 @@ export default function AdminMoviesPage() {
           </div>
         </div>
 
+        <DraftStatus status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
         {/* Form */}
         <form
-          onSubmit={movie ? handlePublish : handleSubmit}
+          onSubmit={handlePublish}
           className="space-y-6"
         >
+          <fieldset disabled={!draft.ready || saving} className="space-y-6">
           <section className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
           {/* Section title */}
           <div className="flex items-center gap-2 mb-2">
@@ -238,18 +206,20 @@ export default function AdminMoviesPage() {
           <div className="admin-panel glass-surface rounded-2xl p-5 sm:p-6">
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !draft.ready}
               className="admin-primary-action flex items-center gap-2 bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:opacity-50 px-8 py-3 rounded font-medium text-sm   transition-colors duration-150 "
             >
               {saving ? (
                 <><Loader2 size={15} className="animate-spin" /> Saving...</>
               ) : (
-                <><Save size={15} /> {movie ? "Publish Movie" : "Save Movie"}</>
+                <><Save size={15} /> Publish Movie</>
               )}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>
+    </UploadDraftScope.Provider>
   );
 }

@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import type { CatalogueMetadata } from "@/lib/catalogueMetadata";
 
 type MovieEntity = {
@@ -20,15 +19,8 @@ type MovieStore = {
     clearMovie: () => void;
 };
 
-export const useMovieStore = create<MovieStore>()(
-    persist(
-        (set) => ({
-            movie: null,
-            setMovie: (movie) => set({ movie }),
-            clearMovie: () => set({ movie: null }),
-        }),
-        {
-            name: "movie-storage",
-        }
-    )
-);
+export const useMovieStore = create<MovieStore>((set) => ({
+  movie: null,
+  setMovie: (movie) => set({ movie }),
+  clearMovie: () => set({ movie: null }),
+}));

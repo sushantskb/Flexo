@@ -1,0 +1,3 @@
+export default function DraftStatus({ status, error, retry, editing = false }: { status: string; error: string; retry: () => void; editing?: boolean }) {
+  return <div className="mb-6 rounded-xl border border-white/10 bg-black/10 px-4 py-3 text-xs text-neutral-400" role={error ? "alert" : "status"}>{error || (editing && status === "Draft saved on server" ? "Changes saved as draft" : status)}{error && <button type="button" onClick={() => { if (status === "Draft unavailable") window.location.reload(); else retry(); }} className="ml-3 text-white underline">Retry save</button>}<span className="ml-3 text-neutral-500">{editing ? "Save Changes applies your edits to the live title." : "Visible to viewers only after publishing."}</span></div>;
+}

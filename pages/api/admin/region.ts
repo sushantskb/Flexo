@@ -1,10 +1,11 @@
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
 
 
 import serverAuth from "@/lib/serverAuth";
 import prismadb from "@/lib/prismadb";
 
-export default async function handler(
+async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
@@ -30,3 +31,5 @@ export default async function handler(
         return res.status(400).end();
     }
 }
+
+export default withBunnyMigrationGuard(handler);

@@ -1,10 +1,12 @@
+import { publishDraft, DraftError } from "@/lib/adminDrafts";
+import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
 import signHlsUrl from "@/lib/generateHSL";
 import { MetadataValidationError, movieMetadataData } from "@/lib/catalogueMetadataServer";
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     const { currentUser } = await serverAuth(req);
     if (currentUser.role !== "admin") {
@@ -41,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const trailerUrl = trailerId ? await signHlsUrl(trailerId) : undefined;
       const metadata = req.body.metadata !== undefined ? await movieMetadataData(req.body.metadata) : null;
 
-      const updatedMovie = await prismadb.movie.update({
+      const updatedMovie = await publishDraft(currentUser.id, `movie:${movieId}`, req.body.draft, async (tx) => tx.movie.update({
         where: { id: movieId },
         data: {
           ...(title && { title }),
@@ -54,15 +56,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ...(regionId && { regionId }),
           ...(metadata && metadata),
         },
-      });
+      }));
 
       return res.status(200).json(updatedMovie);
     }
 
     return res.status(405).end();
   } catch (error) {
+    if (error instanceof DraftError) return res.status(error.status).json({ message: error.message });
     if (error instanceof MetadataValidationError) return res.status(400).json({ message: error.message });
     console.error(error);
     return res.status(500).json({ message: "Something went wrong" });
   }
 }
+
+export default withBunnyMigrationGuard(handler);

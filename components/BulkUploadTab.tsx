@@ -1,7 +1,11 @@
 "use client";
+import { useServerDraft } from "@/hooks/useServerDraft";
+import DraftStatus from "@/components/DraftStatus";
+import { useUploadDraftScope } from "@/components/UploadDraftScope";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as tus from "tus-js-client";
+import { authorizeBunnyUpload, bunnyUploadOptions, bunnyUploadError, saveUploadSession } from "@/lib/bunnyUpload";
 import {
   Upload,
   X,
@@ -21,7 +25,10 @@ type UploadStatus = "idle" | "authorizing" | "uploading" | "done" | "error";
 
 interface BulkFileState {
   id: string; // local UUID for tracking
-  file: File;
+  file: File | null;
+  size: number;
+  lastModified: number;
+  type: string;
   name: string;
   normalizedIdentifier: string | null;
   progress: number;
@@ -41,7 +48,7 @@ interface ParsedLine {
 }
 
 interface BulkUploadTabProps {
-  existingSeasons: { id?: string; number: number }[];
+  existingSeasons: { id?: string; number: number; episodeCount?: number }[];
   userEmail: string;
   onSave: (params: {
     isNewSeason: boolean;
@@ -106,7 +113,11 @@ function parseMetadataLine(line: string): ParsedLine {
 }
 
 export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: BulkUploadTabProps) {
-  const [seasonSelection, setSeasonSelection] = useState<string>("new");
+  const draftScope = useUploadDraftScope();
+  const [seasonSelection, setSeasonSelection] = useState<string>(() => {
+    const empty = existingSeasons.find((season) => season.episodeCount === 0);
+    return empty ? empty.id ? `existing_id_${empty.id}` : `existing_num_${empty.number}` : "new";
+  });
   const [metadataText, setMetadataText] = useState<string>("");
   const [files, setFiles] = useState<BulkFileState[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -114,13 +125,23 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+
+  const draft = useServerDraft(`${draftScope}:bulk`, {
+    metadataText, seasonSelection,
+    files: files.map(({ id, name, size, lastModified, type, normalizedIdentifier, progress, status, videoId }) => ({ id, name, size, lastModified, type, normalizedIdentifier, progress, status, videoId })),
+  }, (saved) => {
+    setMetadataText(saved.metadataText || ""); setSeasonSelection(saved.seasonSelection || "new");
+    setFiles((saved.files || []).map((file) => ({ ...file, file: null, status: file.status === "done" ? "done" : "error", errorMsg: file.status === "done" ? undefined : "Select this original file again to resume the saved server upload session." })));
+  });
 
   // Clean up active uploads on unmount
   useEffect(() => {
     return () => {
-      files.forEach((f) => {
+      filesRef.current.forEach((f) => {
         if (f.uploadInstance) {
-          f.uploadInstance.abort();
+          void f.uploadInstance.abort().catch(() => {});
         }
       });
     };
@@ -134,8 +155,16 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
 
   // Upload worker
   const startUpload = async (fileState: BulkFileState) => {
-    if (fileState.status === "uploading" || fileState.status === "done") return;
+    if (!fileState.file || fileState.status === "uploading" || fileState.status === "done") return;
 
+    if (fileState.uploadInstance && !fileState.uploadInstance.options.endpoint?.startsWith("/api/admin/tus/")) {
+      void fileState.uploadInstance.abort().catch(() => {});
+      updateFileState(fileState.id, { uploadInstance: undefined });
+    } else if (fileState.uploadInstance) {
+      updateFileState(fileState.id, { status: "uploading", errorMsg: undefined });
+      fileState.uploadInstance.start();
+      return;
+    }
     updateFileState(fileState.id, {
       status: "authorizing",
       progress: 0,
@@ -143,39 +172,28 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
     });
 
     try {
-      const res = await fetch("/api/admin/create-upload", {
-        method: "POST",
-        body: JSON.stringify({ title: fileState.file.name }),
-        headers: { "Content-Type": "application/json" },
-      });
-      if (!res.ok) throw new Error("Failed to get upload signature");
+      const credentials = await authorizeBunnyUpload(fileState.file, draftScope);
+      const { videoId } = credentials;
+      if (credentials.completed) { updateFileState(fileState.id, { status: "done", videoId, progress: 100 }); return; }
+      if (!filesRef.current.some((file) => file.id === fileState.id)) return;
 
-      const { videoId, libraryId, expires, signature } = await res.json();
-
-      updateFileState(fileState.id, { status: "uploading", videoId });
+      updateFileState(fileState.id, { status: "uploading", videoId, progress: Math.floor((credentials.uploadedBytes || 0) / fileState.file.size * 100) });
 
       const upload = new tus.Upload(fileState.file, {
-        endpoint: "https://video.bunnycdn.com/tusupload",
-        retryDelays: [0, 3000, 5000, 10000],
-        headers: {
-          AuthorizationSignature: signature,
-          AuthorizationExpire: expires,
-          VideoId: videoId,
-          LibraryId: libraryId,
-        },
+        ...bunnyUploadOptions(fileState.file, credentials, (message) => updateFileState(fileState.id, { errorMsg: message })),
         onProgress: (uploaded, total) => {
           updateFileState(fileState.id, {
-            progress: Math.round((uploaded / total) * 100)
+            progress: Math.round((uploaded / total) * 100), errorMsg: undefined
           });
         },
-        onSuccess: () => {
+        onSuccess: async () => {
+          try { await saveUploadSession(videoId, { completed: true }); } catch (error) { updateFileState(fileState.id, { status: "error", errorMsg: error instanceof Error ? error.message : "Could not save checkpoint." }); return; }
           updateFileState(fileState.id, { status: "done", progress: 100 });
         },
         onError: (err) => {
-          console.error("Tus upload failed:", err);
           updateFileState(fileState.id, {
             status: "error",
-            errorMsg: "Upload failed. Try again."
+            errorMsg: bunnyUploadError(err)
           });
         },
       });
@@ -183,53 +201,56 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
       updateFileState(fileState.id, { uploadInstance: upload });
       upload.start();
     } catch (err: any) {
-      console.error("Auth error:", err);
       updateFileState(fileState.id, {
         status: "error",
-        errorMsg: "Authorization failed."
+        errorMsg: err instanceof Error ? err.message : "Could not authorize upload."
       });
     }
   };
 
   const handleFileSelection = (selectedFiles: FileList | File[]) => {
-    const newFiles: BulkFileState[] = Array.from(selectedFiles).map((file) => {
-      const id = Math.random().toString(36).slice(2);
-      const normalizedIdentifier = getNormalizedIdentifier(file.name);
-
-      const fileState: BulkFileState = {
-        id,
-        file,
-        name: file.name,
-        normalizedIdentifier,
-        progress: 0,
-        status: "idle",
-        videoId: ""
-      };
-
-      // Auto-start upload
-      setTimeout(() => startUpload(fileState), 10);
-      return fileState;
+    setFiles((previous) => {
+      const next = [...previous];
+      for (const file of Array.from(selectedFiles)) {
+        const index = next.findIndex((saved) => saved.name === file.name && saved.size === file.size && saved.lastModified === file.lastModified);
+        if (index >= 0 && ["done", "uploading", "authorizing"].includes(next[index].status)) continue;
+        const restored = index >= 0 ? next[index] : undefined;
+        const state: BulkFileState = { id: restored?.id || Math.random().toString(36).slice(2), file, name: file.name, size: file.size, lastModified: file.lastModified, type: file.type, normalizedIdentifier: getNormalizedIdentifier(file.name), progress: restored?.progress || 0, status: "idle", videoId: restored?.videoId || "" };
+        if (index >= 0) next[index] = state; else next.push(state);
+      }
+      return next;
     });
-
-    setFiles((prev) => [...prev, ...newFiles]);
   };
 
   const removeFile = (id: string) => {
     setFiles((prev) => {
       const fileState = prev.find((f) => f.id === id);
       if (fileState?.uploadInstance) {
-        fileState.uploadInstance.abort();
+        void fileState.uploadInstance.abort().catch(() => {});
       }
       return prev.filter((f) => f.id !== id);
     });
   };
 
   const retryUpload = (id: string) => {
-    const fileState = files.find((f) => f.id === id);
-    if (fileState) {
-      startUpload(fileState);
-    }
+    const file = filesRef.current.find((entry) => entry.id === id);
+    if (!file?.file) { fileInputRef.current?.click(); return; }
+    updateFileState(id, { status: "idle", errorMsg: undefined });
   };
+
+  // Limit simultaneous transfers so a large selection cannot saturate the
+  // browser/network with dozens of full-file requests.
+  useEffect(() => {
+    if (!draft.ready) return;
+    const active = files.filter((file) => file.status === "authorizing" || file.status === "uploading").length;
+    files.filter((file) => file.status === "idle").slice(0, Math.max(0, 2 - active)).forEach((file) => { void startUpload(file); });
+  }, [files, draft.ready]);
+
+  useEffect(() => {
+    const online = () => setFiles((previous) => previous.map((file) => file.status === "error" && file.file && file.uploadInstance ? { ...file, status: "idle", errorMsg: undefined } : file));
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
 
   // Drag and drop handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -318,13 +339,10 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
 
       setSaveResult({
         ok: true,
-        msg: `Successfully migrated ${episodesToSave.length} episode(s)!`,
+        msg: `Added ${episodesToSave.length} episode(s) to the draft. Publish the series when ready.`,
       });
-      // Clear forms
-      setMetadataText("");
-      setFiles([]);
+      await draft.clear({ metadataText: "", seasonSelection: "new", files: [] });
     } catch (err: any) {
-      console.error(err);
       setSaveResult({
         ok: false,
         msg: err?.response?.data?.message || "Failed to save bulk upload episodes.",
@@ -335,7 +353,8 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   };
 
   return (
-    <div className="space-y-6 pt-4">
+    <fieldset disabled={!draft.ready || saving} className="space-y-6 pt-4">
+      <DraftStatus status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
       {/* Target Season Selection */}
       <div className="admin-panel glass-surface border border-white/10 rounded-xl p-5">
         <label className="text-xs font-medium   text-[#a1a1a6] mb-2 block">
@@ -461,15 +480,15 @@ E03 Girl of Steel 24m`}
 
                       {/* Action buttons */}
                       {fileState.status === "error" && (
-                        <button
+                        <button type="button"
                           onClick={() => retryUpload(fileState.id)}
                           className="text-[#a1a1a6] hover:text-white flex-shrink-0"
-                          title="Retry upload"
+                          title="Resume upload"
                         >
                           <RefreshCw size={13} className="hover:animate-spin" />
                         </button>
                       )}
-                      <button
+                      <button type="button"
                         onClick={() => removeFile(fileState.id)}
                         disabled={saving}
                         className="text-[#a1a1a6] hover:text-[#a1a1a6] flex-shrink-0 disabled:opacity-30"
@@ -478,6 +497,8 @@ E03 Girl of Steel 24m`}
                       </button>
                     </div>
 
+                    {fileState.status === "idle" && <span className="mt-0.5 text-xs text-[#a1a1a6]">Queued · uploads run two at a time</span>}
+                    {isUploading && fileState.errorMsg && <p role="status" className="text-xs text-amber-200">{fileState.errorMsg}</p>}
                     {/* Progress Bar */}
                     {isUploading && (
                       <div className="flex items-center gap-2">
@@ -497,6 +518,7 @@ E03 Girl of Steel 24m`}
                         <CheckCircle2 size={10} /> Upload Complete
                       </span>
                     )}
+                    {fileState.status === "error" && fileState.progress > 0 && <p className="text-xs text-neutral-400">{fileState.progress}% uploaded · saved on Bunny</p>}
                     {fileState.status === "error" && (
                       <span className="text-[#a1a1a6] font-medium text-xs   flex items-center gap-1 mt-0.5">
                         <XCircle size={10} /> {fileState.errorMsg || "Upload Failed"}
@@ -636,7 +658,7 @@ E03 Girl of Steel 24m`}
         </div>
       )}
 
-      <button
+      <button type="button"
         onClick={handleSave}
         disabled={!allDone || saving || anyUploading}
         className="admin-primary-action w-full bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:text-[#85858b] disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-medium text-sm   transition-colors duration-150 flex items-center justify-center gap-2  "
@@ -655,10 +677,10 @@ E03 Girl of Steel 24m`}
           </>
         ) : (
           <>
-            <Save size={16} /> Save Mapped Episodes to {seasonSelection === "new" ? "New Season" : `Season ${seasonSelection.includes("existing_id_") ? existingSeasons.find(s => `existing_id_${s.id}` === seasonSelection)?.number : seasonSelection.replace("existing_num_", "")}`}
+            <Save size={16} /> Add Mapped Episodes to Draft · {seasonSelection === "new" ? "New Season" : `Season ${seasonSelection.includes("existing_id_") ? existingSeasons.find(s => `existing_id_${s.id}` === seasonSelection)?.number : seasonSelection.replace("existing_num_", "")}`}
           </>
         )}
       </button>
-    </div>
+    </fieldset>
   );
 }

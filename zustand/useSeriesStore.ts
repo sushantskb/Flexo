@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 import type { CatalogueMetadata } from '@/lib/catalogueMetadata';
 
 export interface SeriesEpisode {
@@ -35,20 +34,10 @@ interface SeriesStore {
   reset: () => void;
 }
 
-export const useSeriesStore = create<SeriesStore>()(
-  persist(
-    (set) => ({
-      seriesData: null,
-      isSubmitting: false,
-      isPublishing: false,
-      setSeriesData: (data) => set({ seriesData: data }),
-      setSubmitting: (val) => set({ isSubmitting: val }),
-      setPublishing: (val) => set({ isPublishing: val }),
-      reset: () => set({ seriesData: null, isSubmitting: false, isPublishing: false }),
-    }),
-    {
-      name: 'series-storage',
-      storage: createJSONStorage(() => localStorage),
-    }
-  )
-);
+export const useSeriesStore = create<SeriesStore>((set) => ({
+  seriesData: null, isSubmitting: false, isPublishing: false,
+  setSeriesData: (seriesData) => set({ seriesData }),
+  setSubmitting: (isSubmitting) => set({ isSubmitting }),
+  setPublishing: (isPublishing) => set({ isPublishing }),
+  reset: () => set({ seriesData: null, isSubmitting: false, isPublishing: false }),
+}));
