@@ -2,9 +2,9 @@
 
 import { Settings } from "lucide-react";
 import { useSelectionStore } from "@/zustand/useSelectStore";
-import { signOut } from "next-auth/react";
+import { signOutOnCurrentOrigin } from "@/lib/signOut";
 import { useRouter } from "next/router";
-import React from "react";
+import React, { useState } from "react";
 import { HiOutlineUsers, HiOutlineLogout } from "react-icons/hi";
 
 interface AccountMenuProps {
@@ -13,6 +13,8 @@ interface AccountMenuProps {
 
 const AccountMenu: React.FC<AccountMenuProps> = ({ visible }) => {
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const { user, profile, clear } = useSelectionStore();
 
   if (!visible) return null;
@@ -39,7 +41,13 @@ const AccountMenu: React.FC<AccountMenuProps> = ({ visible }) => {
         </div>
 
         <button
-          onClick={() => router.push(profile ? `/account-settings?profileId=${profile.id}` : "/account-settings")}
+          onClick={() =>
+            router.push(
+              profile
+                ? `/account-settings?profileId=${profile.id}`
+                : "/account-settings",
+            )
+          }
           className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-neutral-300 transition hover:bg-white/5 hover:text-white"
         >
           <Settings className="h-5 w-5 text-neutral-400" />
@@ -48,7 +56,8 @@ const AccountMenu: React.FC<AccountMenuProps> = ({ visible }) => {
         {/* Switch Profiles */}
         <button
           onClick={() => router.push("/profiles")}
-          className="flex items-center gap-3 text-left px-3 py-2.5 mt-2 rounded-xl text-sm text-neutral-300 hover:bg-white/5 hover:text-white transition">
+          className="flex items-center gap-3 text-left px-3 py-2.5 mt-2 rounded-xl text-sm text-neutral-300 hover:bg-white/5 hover:text-white transition"
+        >
           <HiOutlineUsers className="text-lg text-neutral-400" />
           Switch Profiles
         </button>
@@ -57,14 +66,27 @@ const AccountMenu: React.FC<AccountMenuProps> = ({ visible }) => {
 
         {/* Sign Out */}
         <button
-          onClick={() => {
-            signOut();
-            clear();
+          disabled={signingOut}
+          onClick={async () => {
+            setSigningOut(true);
+            setLogoutError("");
+            try {
+              await signOutOnCurrentOrigin(clear);
+            } catch {
+              setSigningOut(false);
+              setLogoutError("Could not sign out. Please try again.");
+            }
           }}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-neutral-300 hover:bg-red-500/10 hover:text-red-400 transition text-left">
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-neutral-300 hover:bg-red-500/10 hover:text-red-400 transition text-left"
+        >
           <HiOutlineLogout className="text-lg" />
-          Sign out of Flixo
+          {signingOut ? "Signing out…" : "Sign out of Flixo"}
         </button>
+        {logoutError && (
+          <p role="alert" className="px-3 py-2 text-xs text-red-300">
+            {logoutError}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { sameOriginAuthRedirect } from "@/lib/authRedirect";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcrypt";
@@ -45,7 +46,7 @@ export const authOptions: NextAuthOptions = {
         }
         const isCorrectPassword = await compare(
           credentials.password,
-          user.hashedPassword
+          user.hashedPassword,
         );
         if (!isCorrectPassword) {
           throw new Error("Incorrect password");
@@ -57,6 +58,7 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: "/auth",
   },
+  callbacks: { redirect: sameOriginAuthRedirect },
   debug: process.env.NODE_ENV === "development",
   adapter: PrismaAdapter(prismadb),
   session: {

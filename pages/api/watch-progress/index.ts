@@ -1,164 +1,117 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
+import { recordWatchEngagement } from "@/lib/watchEngagement";
+
+const objectId = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     const { currentUser } = await serverAuth(req);
+    const profileId = req.method === "POST" ? req.body?.profileId : req.query.profileId;
+    if (profileId !== undefined && profileId !== null && !objectId(profileId)) {
+      return res.status(400).json({ error: "Invalid profileId" });
+    }
+    if (profileId && !await prismadb.profiles.findFirst({ where: { id: profileId, userId: currentUser.id } })) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+    const viewer = profileId ? { profileId } : { userId: currentUser.id };
 
-    // ─────────────────────────────────────────────────────────────
-    // GET  /api/watch-progress?profileId=xxx
-    // Returns all in-progress items (percentage < 95) sorted by most recent
-    // ─────────────────────────────────────────────────────────────
     if (req.method === "GET") {
-      const { profileId, all } = req.query;
-      const getAll = all === "true";
-
-      const where = profileId
-        ? {
-            profileId: profileId as string,
-            ...(getAll ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }),
-          }
-        : {
-            userId: currentUser.id,
-            ...(getAll ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }),
-          };
-
       const progress = await prismadb.watchProgress.findMany({
-        where,
-        orderBy: { updatedAt: "desc" },
-        take: 20,
+        where: { ...viewer, ...(req.query.all === "true" ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }) },
+        orderBy: { updatedAt: "desc" }, take: 20,
       });
-
       return res.status(200).json(progress);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // POST /api/watch-progress
-    // Upsert a watch progress record
-    // Body: { profileId?, contentType, movieId?, episodeId?, seriesId?, seasonId?,
-    //         title, thumbnailUrl, episodeLabel?, currentTime, duration }
-    // ─────────────────────────────────────────────────────────────
     if (req.method === "POST") {
-      const {
-        profileId,
-        contentType,
-        movieId,
-        episodeId,
-        seriesId,
-        seasonId,
-        title,
-        thumbnailUrl,
-        episodeLabel,
-        currentTime,
-        duration,
-        watchedSecondsDelta,
-      } = req.body;
-
-      if (!contentType || (!movieId && !episodeId)) {
-        return res.status(400).json({ error: "contentType and movieId or episodeId are required" });
+      const { contentType, movieId, episodeId, title, thumbnailUrl, episodeLabel,
+        currentTime, duration, watchedSecondsDelta } = req.body || {};
+      if (!((contentType === "movie" && objectId(movieId) && episodeId == null) ||
+        (contentType === "episode" && objectId(episodeId) && movieId == null))) {
+        return res.status(400).json({ error: "Valid contentType and exactly one matching asset are required" });
       }
-
       if (!Number.isFinite(currentTime) || !Number.isFinite(duration) || duration <= 0 || currentTime < 0 ||
-          (watchedSecondsDelta !== undefined && (!Number.isFinite(watchedSecondsDelta) || watchedSecondsDelta < 0 || watchedSecondsDelta > 30))) {
+        (watchedSecondsDelta !== undefined && (!Number.isFinite(watchedSecondsDelta) || watchedSecondsDelta < 0 || watchedSecondsDelta > 30))) {
         return res.status(400).json({ error: "Invalid playback time" });
       }
+      const movie = contentType === "movie" ? await prismadb.movie.findUnique({ where: { id: movieId }, select: { id: true } }) : null;
+      const episode = contentType === "episode" ? await prismadb.episode.findUnique({
+        where: { id: episodeId }, select: { seasonId: true, season: { select: { seriesId: true } } },
+      }) : null;
+      if (!movie && !episode) return res.status(404).json({ error: "Content not found" });
       const delta = watchedSecondsDelta || 0;
       const percentage = Math.min(100, (currentTime / duration) * 100);
-
-      // ── Explicit reset: currentTime=0 means "mark as unwatched / reset progress"
-      if (currentTime === 0 && episodeId) {
-        await prismadb.watchProgress.updateMany({
-          where: profileId
-            ? { profileId, episodeId }
-            : { userId: currentUser.id, episodeId },
-          data: { currentTime: 0, percentage: 0 },
-        });
-        return res.status(200).json({ reset: true });
-      }
-
-
-
-      // Upsert based on profileId or userId + content identifier
-      const baseData = {
-        contentType,
-        movieId: movieId || null,
-        episodeId: episodeId || null,
-        seriesId: seriesId || null,
-        seasonId: seasonId || null,
-        title: title || null,
-        thumbnailUrl: thumbnailUrl || null,
-        episodeLabel: episodeLabel || null,
-        currentTime,
-        duration,
-        percentage,
-      };
-      const updateData = { ...baseData, watchedSeconds: { increment: delta } };
-      const createData = { ...baseData, watchedSeconds: delta };
-
-      if (profileId) {
-        if (movieId) {
-          await prismadb.watchProgress.upsert({
-            where: { profileId_movieId: { profileId, movieId } },
-            update: updateData,
-            create: { profileId, userId: null, ...createData },
-          });
-        } else if (episodeId) {
-          // No compound unique for profileId+episodeId in schema — use updateMany/create pattern
-          const existing = await prismadb.watchProgress.findFirst({
-            where: { profileId, episodeId },
-          });
-          if (existing) {
-            await prismadb.watchProgress.update({
-              where: { id: existing.id },
-              data: updateData,
-            });
-          } else {
-            await prismadb.watchProgress.create({
-              data: { profileId, userId: null, ...createData },
-            });
-          }
+      const where = { ...viewer, ...(contentType === "movie" ? { movieId } : { episodeId }) };
+      const result = await prismadb.$transaction(async (tx) => {
+        // Read before any resume mutation so first durable creation preserves legacy totals.
+        const previous = await tx.watchProgress.findFirst({ where });
+        const playback = {
+          profileId, userId: currentUser.id, contentType: contentType as "movie" | "episode",
+          movieId, episodeId, seriesId: episode?.season.seriesId || null,
+          duration, percentage, watchedSecondsDelta: delta, seed: previous,
+        };
+        if (currentTime === 0 && episodeId) {
+          await recordWatchEngagement(playback, tx);
+          await tx.watchProgress.updateMany({ where, data: { currentTime: 0, percentage: 0 } });
+          return { reset: true };
         }
-      } else {
-        const uid = currentUser.id;
+        const baseData = {
+          contentType, movieId: movieId || null, episodeId: episodeId || null,
+          seriesId: playback.seriesId, seasonId: episode?.seasonId || null,
+          title: title || null, thumbnailUrl: thumbnailUrl || null, episodeLabel: episodeLabel || null,
+          currentTime, duration, percentage,
+        };
+        const update = { ...baseData, watchedSeconds: { increment: delta } };
+        const create = { ...baseData, profileId: profileId || null, userId: profileId ? null : currentUser.id, watchedSeconds: delta };
         if (movieId) {
-          await prismadb.watchProgress.upsert({
-            where: { userId_movieId: { userId: uid, movieId } },
-            update: updateData,
-            create: { userId: uid, profileId: null, ...createData },
+          await tx.watchProgress.upsert({
+            where: profileId ? { profileId_movieId: { profileId, movieId } } : { userId_movieId: { userId: currentUser.id, movieId } },
+            update, create,
           });
-        } else if (episodeId) {
-          const existing = await prismadb.watchProgress.findFirst({
-            where: { userId: uid, episodeId },
-          });
-          if (existing) {
-            await prismadb.watchProgress.update({
-              where: { id: existing.id },
-              data: updateData,
-            });
-          } else {
-            await prismadb.watchProgress.create({
-              data: { userId: uid, profileId: null, ...createData },
-            });
-          }
+        } else if (previous) {
+          await tx.watchProgress.update({ where: { id: previous.id }, data: update });
+        } else {
+          await tx.watchProgress.create({ data: create });
         }
-      }
-
-      return res.status(200).json({ saved: true, percentage });
+        await recordWatchEngagement(playback, tx);
+        return { saved: true, percentage };
+      });
+      return res.status(200).json(result);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // DELETE /api/watch-progress?id=xxx  — manual remove from list
-    // ─────────────────────────────────────────────────────────────
     if (req.method === "DELETE") {
       const { id } = req.query;
-      if (!id) return res.status(400).json({ error: "id required" });
-      await prismadb.watchProgress.delete({ where: { id: id as string } });
+      if (!objectId(id)) return res.status(400).json({ error: "Valid id required" });
+      const deleted = await prismadb.$transaction(async (tx) => {
+        const progress = await tx.watchProgress.findUnique({ where: { id } });
+        if (!progress) return false;
+        if (progress.profileId) {
+          const profile = await tx.profiles.findFirst({ where: { id: progress.profileId, userId: currentUser.id } });
+          if (!profile || (profileId && profileId !== progress.profileId)) return false;
+        } else if (progress.userId !== currentUser.id || profileId) {
+          return false;
+        }
+        if (progress.contentType !== "movie" && progress.contentType !== "episode") {
+          throw new Error("Invalid legacy content type");
+        }
+        await recordWatchEngagement({
+          profileId: progress.profileId, userId: currentUser.id,
+          contentType: progress.contentType, movieId: progress.movieId, episodeId: progress.episodeId,
+          seriesId: progress.seriesId, duration: progress.duration, percentage: progress.percentage,
+          watchedSecondsDelta: 0, seed: progress,
+        }, tx);
+        await tx.watchProgress.delete({ where: { id } });
+        return true;
+      });
+      if (!deleted) return res.status(404).json({ error: "Progress not found" });
       return res.status(200).json({ deleted: true });
     }
-
     return res.status(405).end();
   } catch (error) {
+    if (error instanceof Error && error.message === "Not signed in") return res.status(401).json({ error: "Not signed in" });
     console.error(error);
     return res.status(500).json({ error: "Internal server error" });
   }

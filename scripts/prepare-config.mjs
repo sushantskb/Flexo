@@ -60,6 +60,8 @@ if (!existsSync(overridesFile) && existsSync(appEnv)) {
 }
 
 const overrides = existsSync(overridesFile) ? parse(readFileSync(overridesFile, "utf8")) : new Map();
+// The viewer has a different local origin from the admin. Do not inherit its port.
+if (!overrides.has("NEXTAUTH_URL")) overrides.set("NEXTAUTH_URL", "http://localhost:3000");
 const seen = new Set();
 const lines = base.split(/\r?\n/).map((line) => {
   const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=/);

@@ -38,3 +38,18 @@ remain the initial configuration until the first successful migration. See
 `../Flexo-admin/CONFIGURATION.md` for migration setup and behavior. The admin's
 schema remains canonical and must be published before a standalone viewer
 build fetches it.
+
+## Authentication origins and logout
+
+`NEXTAUTH_URL` must name this application, not the other app or an old Vercel alias:
+
+| Application | Local URL | Production URL |
+| --- | --- | --- |
+| Viewer | `http://localhost:3000` | `https://flixo-ott.vercel.app` |
+| Admin | `http://localhost:3001` | `https://flixo-admin.vercel.app` |
+
+Use the matching origin for any `NEXTAUTH_URL_INTERNAL` override as well. Provider callback URLs are under that app's `/api/auth/callback/<provider>` path. Vercel environment updates take effect on a new deployment. Keep OAuth-provider registrations aligned with the production callback URL.
+
+Both logout controls await NextAuth session termination with automatic redirects disabled, then navigate to `/auth` on the browser's current origin. The viewer clears its selected profile only after sign-out succeeds. Failed sign-out retains the current page/selection and offers a retry. Server redirect callbacks accept only URLs on the configured origin and reject stale aliases, external hosts, credentials in URLs, and unsafe schemes. An invalid callback falls back to the current app's `/auth` page.
+
+The viewer config-sync script keeps its local auth URL independent of the admin's port. Put local viewer overrides in `.env.app.local`; `.env` is generated. Authentication secrets remain private and are not part of the report or client code. Regression tests are in `tests/authRedirect.test.cjs`.
