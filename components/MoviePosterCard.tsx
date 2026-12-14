@@ -88,8 +88,8 @@ const MoviePosterCard: React.FC<MoviePosterCardProps> = ({ data, style, classNam
 
         <img
           className="w-full h-full object-cover"
-          src={data.thumbnailUrl}
-          alt={data.title || "Thumbnail"}
+          src={data.posterUrl?.trim() || data.thumbnailUrl}
+          alt={data.title || "Movie poster"}
         />
 
         {/* Hover overlay with centered actions */}
