@@ -15,6 +15,7 @@ function setup() {
     update: async ({ where, data }) => { const row = state.rows.find((row) => row.id === where.id); Object.assign(row, { ...data, revision: row.revision + 1 }); return row; },
     deleteMany: async ({ where }) => { const i = state.rows.findIndex((row) => row.id === where.id && row.ownerId === where.ownerId && row.revision === where.revision); if (i < 0) return { count: 0 }; state.rows.splice(i, 1); return { count: 1 }; },
   } };
+  db.stagedUpload = { findFirst: async () => null, updateMany: async () => ({ count: 0 }) };
   db.adminUpload = { updateMany: async () => ({ count: 0 }) };
   db.$transaction = async (callback) => { const before = structuredClone(state); try { return await callback(db); } catch (error) { Object.assign(state, before); throw error; } };
   const cache = {};
@@ -25,6 +26,7 @@ function setup() {
       if (id === 'crypto') return { default: crypto };
       if (id === '@/lib/prismadb') return { default: db };
       if (id === '@/lib/serverAuth') return { default: async (req) => { if (req.unsigned) throw Error('Not signed in'); return { currentUser: { id: req.owner || owner, role: 'admin' } }; } };
+      if (id === '@/lib/uploadPolicy') return load('lib/uploadPolicy.ts');
       if (id === '@/lib/adminDrafts') return load('lib/adminDrafts.ts');
       throw Error(id);
     }, Error, Date, console });
@@ -88,4 +90,43 @@ test('clearing a draft is retryable without clearing a different later generatio
   assert.equal((await request('DELETE', 'series:new:bulk', saved.body)).code, 200);
   await request('PUT', 'series:new:bulk', { revision: 0, data: { metadataText: 'New batch' } });
   assert.equal((await request('DELETE', 'series:new:bulk', saved.body)).code, 409);
+});
+
+for (const scenario of [
+  { name: 'already mapped completed bulk batch', id: 'mapped', status: 'done', text: 'E01 Arrival 30m', allowed: true },
+  { name: 'unmapped duplicate upload', id: 'other', status: 'done', text: 'E01 Arrival 30m', allowed: false },
+  { name: 'incomplete upload with mapped ID', id: 'mapped', status: 'uploading', text: 'E01 Arrival 30m', allowed: false },
+  { name: 'additional unmatched metadata', id: 'mapped', status: 'done', text: 'E01 Arrival 30m\nE02 Stay 34m', allowed: false },
+]) {
+  test(`publishing reconciles ${scenario.name}`, async () => {
+    const { request, load } = setup();
+    const root = await request('PUT', 'series:new', { revision: 0, data: { seasons: [{ episodes: [{ videoId: 'mapped' }] }] } });
+    await request('PUT', 'series:new:bulk', { revision: 0, data: { files: [{ videoId: scenario.id, status: scenario.status, normalizedIdentifier: 'E1' }], metadataText: scenario.text } });
+    const publish = () => load('lib/adminDrafts.ts').publishDraft(owner, 'series:new', root.body, async () => ({ id: 'show-id' }));
+    if (scenario.allowed) assert.equal((await publish()).id, 'show-id');
+    else await assert.rejects(publish(), /queued uploads/);
+  });
+}
+
+test('unfinished uploads in an independent UUID draft do not block the default draft', async () => {
+  const { request, load } = setup();
+  const root = await request('PUT', 'series:new', { revision: 0, data: { seasons: [] } });
+  await request('PUT', 'series:new:11111111-1111-4111-8111-111111111111:bulk', { revision: 0, data: { files: [{ status: 'uploading' }] } });
+  assert.equal((await load('lib/adminDrafts.ts').publishDraft(owner, 'series:new', root.body, async () => ({ id: 'series-id' }))).id, 'series-id');
+});
+test('publishing one UUID draft preserves another draft and uses the requested receipt only', async () => {
+  const { request, load } = setup();
+  const firstScope = 'movie:new:11111111-1111-4111-8111-111111111111';
+  const secondScope = 'movie:new:22222222-2222-4222-8222-222222222222';
+  const first = await request('PUT', firstScope, { revision: 0, data: { title: 'First movie' } });
+  const second = await request('PUT', secondScope, { revision: 0, data: { title: 'Second movie' } });
+  await assert.rejects(load('lib/adminDrafts.ts').publishDraft(owner, firstScope, second.body, async () => ({ id: 'wrong' })), /draft changed/);
+  await load('lib/adminDrafts.ts').publishDraft(owner, firstScope, first.body, async () => ({ id: 'first-movie' }));
+  assert.equal((await request('GET', secondScope)).body.data.title, 'Second movie');
+});
+test('pending cloud transfers block publishing on the server even after closing the uploading tab', async () => {
+  const { request, load, db } = setup();
+  const root = await request('PUT', 'movie:new', { revision: 0, data: { title: 'Movie' } });
+  db.stagedUpload.findFirst = async () => ({ state: 'encoding' });
+  await assert.rejects(load('lib/adminDrafts.ts').publishDraft(owner, 'movie:new', root.body, async () => ({ id: 'movie' })), /still uploading or processing/);
 });

@@ -76,7 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
       upstream.on("timeout", () => upstream.destroy(new Error("Upload connection timed out")));
       upstream.on("error", () => {
-        if (!res.headersSent) res.status(502).end("Connection to Bunny interrupted. Retry to resume saved chunks.");
+        if (!res.headersSent) res.status(502).end("Connection to the video server interrupted. Retry to resume saved chunks.");
         else if (!res.writableEnded) res.destroy();
         resolve();
       });

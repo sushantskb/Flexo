@@ -5,7 +5,7 @@ import { movieEditorForm } from "@/lib/catalogueEditor";
 import React, { useState, useEffect } from "react";
 import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
 import DraftStatus from "@/components/DraftStatus";
-import { UploadDraftScope } from "@/components/UploadDraftScope";
+import { UploadDraftScope, UploadDraftReady } from "@/components/UploadDraftScope";
 import { useRouter } from "next/router";
 import axios from "axios";
 import { AiOutlineArrowLeft } from "react-icons/ai";
@@ -77,6 +77,7 @@ export default function EditMoviePage() {
 
   return (
     <UploadDraftScope.Provider value={`movie:${movieId}`}>
+    <UploadDraftReady.Provider value={draft.ready}>
     <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
@@ -181,7 +182,7 @@ export default function EditMoviePage() {
                   <span className="truncate flex-1 font-mono text-[#a1a1a6]">{movieData.videoUrl}</span>
                 </div>
               )}
-              <VideoUploader onSuccess={(id) => setForm((f) => ({ ...f, videoId: id }))} />
+              <VideoUploader slot="feature" onSuccess={(id) => setForm((f) => ({ ...f, videoId: id }))} />
               {form.videoId && (
                 <p className="text-xs text-green-500 font-semibold">New video linked ✓</p>
               )}
@@ -208,7 +209,7 @@ export default function EditMoviePage() {
                   <span className="truncate flex-1 font-mono text-[#a1a1a6]">{movieData.trailerUrl}</span>
                 </div>
               )}
-              <VideoUploader onSuccess={(id) => setForm((f) => ({ ...f, trailerId: id }))} />
+              <VideoUploader slot="trailer" onSuccess={(id) => setForm((f) => ({ ...f, trailerId: id }))} />
               {form.trailerId && (
                 <p className="text-xs text-green-500 font-semibold">New trailer linked ✓</p>
               )}
@@ -239,6 +240,7 @@ export default function EditMoviePage() {
         </fieldset></form>
       </div>
     </div>
+    </UploadDraftReady.Provider>
     </UploadDraftScope.Provider>
   );
 }

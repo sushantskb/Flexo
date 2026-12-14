@@ -7,10 +7,15 @@ interface ImageUploaderProps {
   label?: string;
 }
 
-export default function ImageUploader({ onSuccess, label = "Choose a thumbnail" }: ImageUploaderProps) {
+export default function ImageUploader({
+  onSuccess,
+  label = "Choose a thumbnail",
+}: ImageUploaderProps) {
   const [status, setStatus] = useState<string>("");
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -35,11 +40,16 @@ export default function ImageUploader({ onSuccess, label = "Choose a thumbnail" 
         <input
           type="file"
           accept="image/*"
+          aria-label={label}
           onChange={handleFileChange}
-          className="hidden"
+          className="sr-only"
         />
       </label>
-      {status && <p className="mt-3 text-sm text-[#a1a1a6]" role="status">{status}</p>}
+      {status && (
+        <p className="mt-3 text-sm text-[#a1a1a6]" role="status">
+          {status}
+        </p>
+      )}
     </div>
   );
 }

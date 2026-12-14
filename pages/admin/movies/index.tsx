@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import axios from "axios";
 import { AiOutlineArrowLeft } from "react-icons/ai";
-import { Trash2, Pencil, Search, Film, Clock, Tag } from "lucide-react";
+import { Trash2, Pencil, Search, Film, Clock, Tag, Plus } from "lucide-react";
 import { useToast } from "@/components/Toast";
 import useMovieList from "@/hooks/useMovieList";
 import useCurrentUser from "@/hooks/useCurrentUser";
@@ -43,9 +44,10 @@ export default function ManageMoviesPage() {
   };
 
   const filteredMovies = movieList
-    ? movieList.filter((movie: any) =>
-        movie.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        movie.genre.toLowerCase().includes(searchTerm.toLowerCase())
+    ? movieList.filter(
+        (movie: any) =>
+          movie.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          movie.genre.toLowerCase().includes(searchTerm.toLowerCase()),
       )
     : [];
 
@@ -69,16 +71,28 @@ export default function ManageMoviesPage() {
             </div>
           </div>
 
-          {/* Search bar */}
-          <div className="relative w-full md:w-80">
-            <input
-              type="text"
-              placeholder="Search by title or genre..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 pl-10 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#a1a1a6]"
-            />
-            <Search size={16} className="absolute left-3.5 top-3.5 text-neutral-500" />
+          <div className="catalogue-header-actions">
+            {/* Search bar */}
+            <div className="relative w-full md:w-80">
+              <input
+                type="text"
+                placeholder="Search by title or genre..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 pl-10 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#a1a1a6]"
+              />
+              <Search
+                size={16}
+                className="absolute left-3.5 top-3.5 text-neutral-500"
+              />
+            </div>
+            <Link
+              href="/admin/add-movies"
+              className="admin-primary-action catalogue-add-button"
+            >
+              <Plus size={16} />
+              Add movie
+            </Link>
           </div>
         </div>
 
@@ -86,7 +100,10 @@ export default function ManageMoviesPage() {
         {isLoading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="admin-panel glass-surface border border-white/10 rounded-xl h-72 animate-pulse" />
+              <div
+                key={i}
+                className="admin-panel glass-surface border border-white/10 rounded-xl h-72 animate-pulse"
+              />
             ))}
           </div>
         )}
@@ -95,9 +112,13 @@ export default function ManageMoviesPage() {
         {!isLoading && filteredMovies.length === 0 && (
           <div className="text-center py-24 glass-surface border border-dashed border-white/10 rounded-xl">
             <Film size={48} className="mx-auto text-[#85858b] mb-4" />
-            <p className="text-[#a1a1a6] text-lg font-semibold mb-2">No movies found</p>
+            <p className="text-[#a1a1a6] text-lg font-semibold mb-2">
+              No movies found
+            </p>
             <p className="text-[#85858b] text-sm mb-6">
-              {searchTerm ? "Try searching for a different term." : "Click below to upload your first movie."}
+              {searchTerm
+                ? "Try searching for a different term."
+                : "Click below to upload your first movie."}
             </p>
             <button
               onClick={() => router.push("/admin/add-movies")}
@@ -128,7 +149,9 @@ export default function ManageMoviesPage() {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-zinc-700 gap-1.5">
                         <Film size={28} />
-                        <span className="text-xs  font-medium ">No thumbnail</span>
+                        <span className="text-xs  font-medium ">
+                          No thumbnail
+                        </span>
                       </div>
                     )}
 
@@ -153,7 +176,9 @@ export default function ManageMoviesPage() {
                       <span className="text-zinc-700">|</span>
                       <div className="flex items-center gap-1">
                         <Tag size={13} className="text-[#a1a1a6]" />
-                        <span className="truncate max-w-[120px]">{movie.genre}</span>
+                        <span className="truncate max-w-[120px]">
+                          {movie.genre}
+                        </span>
                       </div>
                     </div>
 
@@ -161,10 +186,12 @@ export default function ManageMoviesPage() {
                       <span className="text-xs  font-medium text-[#85858b] ">
                         Published {timeSince(movie.createdAt)}
                       </span>
-                      
+
                       <div className="flex gap-2">
                         <button
-                          onClick={() => router.push(`/admin/movies/${movie.id}`)}
+                          onClick={() =>
+                            router.push(`/admin/movies/${movie.id}`)
+                          }
                           className="admin-secondary-action flex items-center justify-center gap-1.5 px-4 py-2"
                         >
                           <Pencil size={13} /> Edit

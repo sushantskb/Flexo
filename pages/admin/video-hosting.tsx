@@ -74,7 +74,7 @@ export default function VideoHostingPage() {
     <main className="admin-page min-h-screen text-white">
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         <p className="mb-3 text-sm text-neutral-400">Flixo Studio / Video Hosting</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Move your Bunny library</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Move your video library</h1>
         <p className="mt-4 max-w-3xl text-sm leading-6 text-neutral-400">Enter the destination library credentials to copy your videos, verify playback, and switch hosting. Your movies, episodes, profiles, and watch progress keep their existing identities.</p>
         {error && <p role="alert" className="mt-6 rounded-xl border border-red-400/20 p-4 text-sm text-red-300">{axios.isAxiosError(error) ? error.response?.data?.message || "Could not load hosting settings." : "Could not load hosting settings."} <button className="underline" onClick={() => mutate()}>Retry</button></p>}
         {!data && !error && <p role="status" className="mt-8 flex items-center gap-2 text-neutral-400"><Loader2 className="animate-spin" size={18} /> Loading hosting settings…</p>}
@@ -86,7 +86,7 @@ export default function VideoHostingPage() {
 
           {!active && <form onSubmit={(event) => { event.preventDefault(); command("start"); }} className="glass-surface rounded-2xl p-6 sm:p-8">
             <div className="flex items-center gap-3"><CloudUpload size={22} className="text-fuchsia-300" /><h2 className="text-xl font-semibold">Destination library</h2></div>
-            <p className="mt-3 text-sm leading-6 text-neutral-400">Find the library ID, library API key, CDN hostname, and token authentication key in the new library’s Bunny settings. Use the library API key, rather than the account API key.</p>
+            <p className="mt-3 text-sm leading-6 text-neutral-400">Find the library ID, library API key, CDN hostname, and token authentication key in the new video library’s settings. Use the library API key, rather than the account API key.</p>
             <fieldset disabled={busy || !data.active} className="mt-6 grid gap-5 sm:grid-cols-2">
               <label className="text-sm">Library ID<input required inputMode="numeric" pattern="[0-9]+" value={form.libraryId} onChange={(event) => setForm({ ...form, libraryId: event.target.value })} className={fieldClass} placeholder="123456" /></label>
               <label className="text-sm">CDN hostname<input required value={form.hostname} onChange={(event) => setForm({ ...form, hostname: event.target.value })} className={fieldClass} placeholder="vz-example.b-cdn.net" /></label>
@@ -112,7 +112,7 @@ export default function VideoHostingPage() {
             </div>
             <div className="mt-6 flex justify-between text-sm"><span className="text-neutral-400">{ready} / {total} videos verified{job.status === "scanning" ? " · reading inventory…" : ""}</span><span className="text-fuchsia-300">{percent}%</span></div>
             <div role="progressbar" aria-label="Videos verified" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 transition-all" style={{ width: `${percent}%` }} /></div>
-            {active && <p className="mt-4 text-xs leading-5 text-neutral-400">Keep this page open to advance the transfer. Progress is saved after each step; reopening the page resumes it. Bunny continues accepted imports and encodes while this page is closed. The original library stays active until verification and the final switch succeed.</p>}
+            {active && <p className="mt-4 text-xs leading-5 text-neutral-400">Keep this page open to advance the transfer. Progress is saved after each step; reopening the page resumes it. The video server continues accepted imports and encodes while this page is closed. The original library stays active until verification and the final switch succeed.</p>}
             {job.status === "completed" && <p role="status" className="mt-4 text-sm text-emerald-300">Your catalogue and future uploads now use the destination library. Refresh any open viewer pages to load the new links. The old library has been kept intact.</p>}
             {job.status === "cancelled" && <p className="mt-4 text-sm text-neutral-400">The original library remains active. Imported destination copies have been kept.</p>}
             {job.lastError && <p role="alert" className="mt-5 rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 text-sm text-amber-200">{job.lastError}</p>}

@@ -3,9 +3,19 @@ import { useServerDraft } from "@/hooks/useServerDraft";
 import DraftStatus from "@/components/DraftStatus";
 import { useUploadDraftScope } from "@/components/UploadDraftScope";
 
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import * as tus from "tus-js-client";
-import { authorizeBunnyUpload, bunnyUploadOptions, bunnyUploadError, saveUploadSession } from "@/lib/bunnyUpload";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
+import {
+  createVideoTransfer,
+  stagingRequest,
+  type VideoTransfer,
+} from "@/lib/videoTransfer";
+
 import {
   Upload,
   X,
@@ -17,11 +27,12 @@ import {
   Save,
   ArrowRight,
   RefreshCw,
-  FolderOpen
+  FolderOpen,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type UploadStatus = "idle" | "authorizing" | "uploading" | "done" | "error";
+type UploadStatus =
+  "idle" | "authorizing" | "uploading" | "done" | "error" | "paused";
 
 interface BulkFileState {
   id: string; // local UUID for tracking
@@ -35,7 +46,11 @@ interface BulkFileState {
   status: UploadStatus;
   videoId: string;
   errorMsg?: string;
-  uploadInstance?: tus.Upload;
+  uploadInstance?: VideoTransfer;
+  jobId?: string;
+  transferStage?: string;
+  transferState?: string;
+  safeToClose?: boolean;
 }
 
 interface ParsedLine {
@@ -83,7 +98,17 @@ function parseMetadataLine(line: string): ParsedLine {
   const normalizedIdentifier = idMatch ? `E${episodeNumber}` : null;
 
   // 2. Extract duration from end
-  const durationRegex = new RegExp("(\\d+\\s*" + ob + "mhMH" + cb + "(?:\\s*\\d+\\s*" + ob + "mhMH" + cb + ")?)$");
+  const durationRegex = new RegExp(
+    "(\\d+\\s*" +
+      ob +
+      "mhMH" +
+      cb +
+      "(?:\\s*\\d+\\s*" +
+      ob +
+      "mhMH" +
+      cb +
+      ")?)$",
+  );
   const durationMatch = trimmed.match(durationRegex);
   const duration = durationMatch ? durationMatch[1].trim() : "";
 
@@ -95,7 +120,8 @@ function parseMetadataLine(line: string): ParsedLine {
   if (duration) {
     const lastIndex = title.lastIndexOf(duration);
     if (lastIndex !== -1) {
-      title = title.slice(0, lastIndex) + title.slice(lastIndex + duration.length);
+      title =
+        title.slice(0, lastIndex) + title.slice(lastIndex + duration.length);
     }
   }
   const startRegex = new RegExp("^\\s*" + ob + "-:_|\\s" + cb + "+");
@@ -108,33 +134,96 @@ function parseMetadataLine(line: string): ParsedLine {
     normalizedIdentifier,
     title: title || "Untitled Episode",
     duration: duration || "24m",
-    episodeNumber
+    episodeNumber,
   };
 }
 
-export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: BulkUploadTabProps) {
+export default function BulkUploadTab({
+  existingSeasons,
+  userEmail,
+  onSave,
+}: BulkUploadTabProps) {
   const draftScope = useUploadDraftScope();
   const [seasonSelection, setSeasonSelection] = useState<string>(() => {
     const empty = existingSeasons.find((season) => season.episodeCount === 0);
-    return empty ? empty.id ? `existing_id_${empty.id}` : `existing_num_${empty.number}` : "new";
+    return empty
+      ? empty.id
+        ? `existing_id_${empty.id}`
+        : `existing_num_${empty.number}`
+      : "new";
   });
   const [metadataText, setMetadataText] = useState<string>("");
   const [files, setFiles] = useState<BulkFileState[]>([]);
+  const [uploadMethod, setUploadMethod] = useState<"direct" | "background">(
+    "direct",
+  );
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [saveResult, setSaveResult] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef(files);
   filesRef.current = files;
 
-  const draft = useServerDraft(`${draftScope}:bulk`, {
-    metadataText, seasonSelection,
-    files: files.map(({ id, name, size, lastModified, type, normalizedIdentifier, progress, status, videoId }) => ({ id, name, size, lastModified, type, normalizedIdentifier, progress, status, videoId })),
-  }, (saved) => {
-    setMetadataText(saved.metadataText || ""); setSeasonSelection(saved.seasonSelection || "new");
-    setFiles((saved.files || []).map((file) => ({ ...file, file: null, status: file.status === "done" ? "done" : "error", errorMsg: file.status === "done" ? undefined : "Select this original file again to resume the saved server upload session." })));
-  });
+  const draft = useServerDraft(
+    `${draftScope}:bulk`,
+    {
+      metadataText,
+      seasonSelection,
+      files: files.map(
+        ({
+          id,
+          name,
+          size,
+          lastModified,
+          type,
+          normalizedIdentifier,
+          progress,
+          status,
+          videoId,
+          jobId,
+          transferStage,
+          safeToClose,
+        }) => ({
+          id,
+          name,
+          size,
+          lastModified,
+          type,
+          normalizedIdentifier,
+          progress,
+          status,
+          videoId,
+          jobId,
+          transferStage,
+          safeToClose,
+        }),
+      ),
+    },
+    (saved) => {
+      setMetadataText(saved.metadataText || "");
+      setSeasonSelection(saved.seasonSelection || "new");
+      setFiles(
+        (saved.files || []).map((file) => ({
+          ...file,
+          file: null,
+          status:
+            file.status === "done"
+              ? "done"
+              : file.jobId && file.safeToClose
+                ? "idle"
+                : "error",
+          errorMsg:
+            file.status === "done" || (file.jobId && file.safeToClose)
+              ? undefined
+              : "Select this original file again to resume the saved server upload session.",
+        })),
+      );
+    },
+  );
 
   // Clean up active uploads on unmount
   useEffect(() => {
@@ -148,75 +237,84 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   }, []);
 
   const updateFileState = (id: string, patch: Partial<BulkFileState>) => {
-    setFiles((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, ...patch } : f))
-    );
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   };
 
   // Upload worker
   const startUpload = async (fileState: BulkFileState) => {
-    if (!fileState.file || fileState.status === "uploading" || fileState.status === "done") return;
-
-    if (fileState.uploadInstance && !fileState.uploadInstance.options.endpoint?.startsWith("/api/admin/tus/")) {
-      void fileState.uploadInstance.abort().catch(() => {});
-      updateFileState(fileState.id, { uploadInstance: undefined });
-    } else if (fileState.uploadInstance) {
-      updateFileState(fileState.id, { status: "uploading", errorMsg: undefined });
-      fileState.uploadInstance.start();
+    if (
+      (!fileState.file && !fileState.jobId) ||
+      fileState.status === "uploading" ||
+      fileState.status === "done"
+    )
       return;
-    }
     updateFileState(fileState.id, {
       status: "authorizing",
-      progress: 0,
-      errorMsg: undefined
+      errorMsg: undefined,
     });
-
-    try {
-      const credentials = await authorizeBunnyUpload(fileState.file, draftScope);
-      const { videoId } = credentials;
-      if (credentials.completed) { updateFileState(fileState.id, { status: "done", videoId, progress: 100 }); return; }
-      if (!filesRef.current.some((file) => file.id === fileState.id)) return;
-
-      updateFileState(fileState.id, { status: "uploading", videoId, progress: Math.floor((credentials.uploadedBytes || 0) / fileState.file.size * 100) });
-
-      const upload = new tus.Upload(fileState.file, {
-        ...bunnyUploadOptions(fileState.file, credentials, (message) => updateFileState(fileState.id, { errorMsg: message })),
-        onProgress: (uploaded, total) => {
-          updateFileState(fileState.id, {
-            progress: Math.round((uploaded / total) * 100), errorMsg: undefined
-          });
-        },
-        onSuccess: async () => {
-          try { await saveUploadSession(videoId, { completed: true }); } catch (error) { updateFileState(fileState.id, { status: "error", errorMsg: error instanceof Error ? error.message : "Could not save checkpoint." }); return; }
-          updateFileState(fileState.id, { status: "done", progress: 100 });
-        },
-        onError: (err) => {
-          updateFileState(fileState.id, {
-            status: "error",
-            errorMsg: bunnyUploadError(err)
-          });
-        },
-      });
-
-      updateFileState(fileState.id, { uploadInstance: upload });
-      upload.start();
-    } catch (err: any) {
-      updateFileState(fileState.id, {
-        status: "error",
-        errorMsg: err instanceof Error ? err.message : "Could not authorize upload."
-      });
-    }
+    const upload = createVideoTransfer({
+      file: fileState.file || undefined,
+      scope: draftScope,
+      slot: `bulk:${fileState.id}`,
+      method: uploadMethod,
+      jobId: fileState.jobId,
+      onUpdate: (state) =>
+        updateFileState(fileState.id, {
+          status: "uploading",
+          progress: Math.round(state.progress),
+          jobId: state.id,
+          transferStage: state.message,
+          transferState: state.state,
+          safeToClose: state.safeToClose,
+          errorMsg: undefined,
+        }),
+      onSuccess: (videoId) =>
+        updateFileState(fileState.id, {
+          videoId,
+          status: "done",
+          progress: 100,
+          transferStage: "Video ready",
+          safeToClose: true,
+        }),
+      onError: (message) =>
+        updateFileState(fileState.id, { status: "error", errorMsg: message }),
+    });
+    updateFileState(fileState.id, { uploadInstance: upload });
+    upload.start();
   };
 
   const handleFileSelection = (selectedFiles: FileList | File[]) => {
     setFiles((previous) => {
       const next = [...previous];
       for (const file of Array.from(selectedFiles)) {
-        const index = next.findIndex((saved) => saved.name === file.name && saved.size === file.size && saved.lastModified === file.lastModified);
-        if (index >= 0 && ["done", "uploading", "authorizing"].includes(next[index].status)) continue;
+        const index = next.findIndex(
+          (saved) =>
+            saved.name === file.name &&
+            saved.size === file.size &&
+            saved.lastModified === file.lastModified,
+        );
+        if (
+          index >= 0 &&
+          ["done", "uploading", "authorizing"].includes(next[index].status)
+        )
+          continue;
         const restored = index >= 0 ? next[index] : undefined;
-        const state: BulkFileState = { id: restored?.id || Math.random().toString(36).slice(2), file, name: file.name, size: file.size, lastModified: file.lastModified, type: file.type, normalizedIdentifier: getNormalizedIdentifier(file.name), progress: restored?.progress || 0, status: "idle", videoId: restored?.videoId || "" };
-        if (index >= 0) next[index] = state; else next.push(state);
+        const state: BulkFileState = {
+          id: restored?.id || Math.random().toString(36).slice(2),
+          file,
+          name: file.name,
+          size: file.size,
+          lastModified: file.lastModified,
+          type: file.type,
+          normalizedIdentifier: getNormalizedIdentifier(file.name),
+          progress: restored?.progress || 0,
+          status: "idle",
+          videoId: restored?.videoId || "",
+          jobId: restored?.jobId,
+          safeToClose: restored?.safeToClose,
+        };
+        if (index >= 0) next[index] = state;
+        else next.push(state);
       }
       return next;
     });
@@ -228,13 +326,18 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
       if (fileState?.uploadInstance) {
         void fileState.uploadInstance.abort().catch(() => {});
       }
+      if (fileState?.jobId && fileState.status !== "done")
+        void stagingRequest("cancel", { id: fileState.jobId }).catch(() => {});
       return prev.filter((f) => f.id !== id);
     });
   };
 
   const retryUpload = (id: string) => {
     const file = filesRef.current.find((entry) => entry.id === id);
-    if (!file?.file) { fileInputRef.current?.click(); return; }
+    if (!file?.file && !(file?.jobId && file.safeToClose)) {
+      fileInputRef.current?.click();
+      return;
+    }
     updateFileState(id, { status: "idle", errorMsg: undefined });
   };
 
@@ -242,12 +345,26 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   // browser/network with dozens of full-file requests.
   useEffect(() => {
     if (!draft.ready) return;
-    const active = files.filter((file) => file.status === "authorizing" || file.status === "uploading").length;
-    files.filter((file) => file.status === "idle").slice(0, Math.max(0, 2 - active)).forEach((file) => { void startUpload(file); });
+    const active = files.filter(
+      (file) => file.status === "authorizing" || file.status === "uploading",
+    ).length;
+    files
+      .filter((file) => file.status === "idle")
+      .slice(0, Math.max(0, 2 - active))
+      .forEach((file) => {
+        void startUpload(file);
+      });
   }, [files, draft.ready]);
 
   useEffect(() => {
-    const online = () => setFiles((previous) => previous.map((file) => file.status === "error" && file.file && file.uploadInstance ? { ...file, status: "idle", errorMsg: undefined } : file));
+    const online = () =>
+      setFiles((previous) =>
+        previous.map((file) =>
+          file.status === "error" && file.file && file.uploadInstance
+            ? { ...file, status: "idle", errorMsg: undefined }
+            : file,
+        ),
+      );
     window.addEventListener("online", online);
     return () => window.removeEventListener("online", online);
   }, []);
@@ -285,14 +402,18 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
     });
 
     const matched = lines.map((line) => {
-      const matchedFile = line.normalizedIdentifier ? filesByPattern[line.normalizedIdentifier] : null;
+      const matchedFile = line.normalizedIdentifier
+        ? filesByPattern[line.normalizedIdentifier]
+        : null;
       return {
         line,
         file: matchedFile,
       };
     });
 
-    const matchedFileIds = new Set(matched.filter((m) => m.file).map((m) => m.file!.id));
+    const matchedFileIds = new Set(
+      matched.filter((m) => m.file).map((m) => m.file!.id),
+    );
     const unmatchedFiles = files.filter((f) => !matchedFileIds.has(f.id));
 
     return {
@@ -302,8 +423,12 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
   }, [metadataText, files]);
 
   // Validation checking
-  const allDone = matchData.matched.length > 0 && matchData.matched.every((m) => m.file && m.file.status === "done");
-  const anyUploading = files.some((f) => f.status === "authorizing" || f.status === "uploading");
+  const allDone =
+    matchData.matched.length > 0 &&
+    matchData.matched.every((m) => m.file && m.file.status === "done");
+  const anyUploading = files.some(
+    (f) => f.status === "authorizing" || f.status === "uploading",
+  );
   const hasUnmatchedLines = matchData.matched.some((m) => !m.file);
 
   const handleSave = async () => {
@@ -326,7 +451,10 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         if (seasonSelection.startsWith("existing_id_")) {
           seasonId = seasonSelection.replace("existing_id_", "");
         } else {
-          seasonNumber = parseInt(seasonSelection.replace("existing_num_", ""), 10);
+          seasonNumber = parseInt(
+            seasonSelection.replace("existing_num_", ""),
+            10,
+          );
         }
       }
 
@@ -341,11 +469,17 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         ok: true,
         msg: `Added ${episodesToSave.length} episode(s) to the draft. Publish the series when ready.`,
       });
-      await draft.clear({ metadataText: "", seasonSelection: "new", files: [] });
+      await draft.clear({
+        metadataText: "",
+        seasonSelection: "new",
+        files: [],
+      });
     } catch (err: any) {
       setSaveResult({
         ok: false,
-        msg: err?.response?.data?.message || "Failed to save bulk upload episodes.",
+        msg:
+          err?.response?.data?.message ||
+          "Failed to save bulk upload episodes.",
       });
     } finally {
       setSaving(false);
@@ -354,7 +488,35 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
 
   return (
     <fieldset disabled={!draft.ready || saving} className="space-y-6 pt-4">
-      <DraftStatus status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
+      <DraftStatus
+        status={draft.status}
+        error={draft.error}
+        retry={() => {
+          void draft.flush().catch(() => {});
+        }}
+      />
+      <label className="block rounded-xl border border-white/10 p-4 text-sm">
+        Upload method
+        <select
+          aria-label="Bulk upload method"
+          value={uploadMethod}
+          onChange={(event) =>
+            setUploadMethod(event.target.value as "direct" | "background")
+          }
+          className="glass-inset mt-2 w-full rounded-lg p-3"
+        >
+          <option value="direct">
+            Direct upload — recommended; keep this tab open
+          </option>
+          <option value="background">
+            Background transfer — experimental; uses temporary storage
+          </option>
+        </select>
+        <span className="mt-2 block text-xs text-neutral-400">
+          Applies to new uploads. Saved background jobs resume their original
+          method.
+        </span>
+      </label>
       {/* Target Season Selection */}
       <div className="admin-panel glass-surface border border-white/10 rounded-xl p-5">
         <label className="text-xs font-medium   text-[#a1a1a6] mb-2 block">
@@ -367,7 +529,9 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         >
           <option value="new">Create New Season</option>
           {existingSeasons.map((s) => {
-            const val = s.id ? `existing_id_${s.id}` : `existing_num_${s.number}`;
+            const val = s.id
+              ? `existing_id_${s.id}`
+              : `existing_num_${s.number}`;
             return (
               <option key={val} value={val}>
                 Existing Season {s.number}
@@ -376,7 +540,8 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
           })}
         </select>
         <p className="text-xs text-[#a1a1a6] mt-2">
-          Select whether to ingest these episodes into a new season or choose an existing one.
+          Select whether to ingest these episodes into a new season or choose an
+          existing one.
         </p>
       </div>
 
@@ -385,22 +550,24 @@ export default function BulkUploadTab({ existingSeasons, userEmail, onSave }: Bu
         {/* Left: Metadata Input */}
         <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-
             <h3 className="text-xs font-medium text-white  ">
               1. Episode Metadata
             </h3>
           </div>
 
           <p className="text-xs text-[#a1a1a6] leading-relaxed">
-            Pasted list of episode definitions. Specify the episode identifier, title, and duration on each line. Separator dashes are cleaned automatically.
+            Pasted list of episode definitions. Specify the episode identifier,
+            title, and duration on each line. Separator dashes are cleaned
+            automatically.
           </p>
 
           <div className="bg-zinc-950 border border-white/10 p-3 rounded-xl">
             <h4 className="text-xs font-medium text-[#a1a1a6]   mb-1.5 flex items-center gap-1.5">
-              <Info size={11} className="text-[#a1a1a6]" /> Example Input Format:
+              <Info size={11} className="text-[#a1a1a6]" /> Example Input
+              Format:
             </h4>
             <pre className="text-xs font-mono text-[#a1a1a6] bg-black/45 p-2.5 rounded border border-zinc-800 select-all overflow-x-auto leading-relaxed">
-{`E01 Ryomen Sukuna 24m
+              {`E01 Ryomen Sukuna 24m
 E02 For Myself 23m
 E03 Girl of Steel 24m`}
             </pre>
@@ -419,14 +586,13 @@ E03 Girl of Steel 24m`}
         {/* Right: Video Files dropzone & List */}
         <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-
-            <h3 className="text-xs font-medium text-white  ">
-              2. Video Files
-            </h3>
+            <h3 className="text-xs font-medium text-white  ">2. Video Files</h3>
           </div>
 
           <p className="text-xs text-[#a1a1a6] leading-relaxed">
-            Select or drag all video files. Their filenames must include matching identifiers (e.g. <code>E01</code>) to link them with the metadata.
+            Select or drag all video files. Their filenames must include
+            matching identifiers (e.g. <code>E01</code>) to link them with the
+            metadata.
           </p>
 
           {/* Custom Dropzone */}
@@ -441,16 +607,25 @@ E03 Girl of Steel 24m`}
                 : "border-zinc-700 hover:border-white/20 glass-inset hover:bg-white/10"
             }`}
           >
-            <Upload size={32} className={`mb-3 transition-colors ${isDragging ? "text-[#a1a1a6] animate-bounce" : "text-[#a1a1a6] hover:text-white"}`} />
-            <p className="text-sm font-semibold text-zinc-300">Drag & Drop video files here</p>
-            <p className="text-xs text-[#a1a1a6] mt-1">or click to browse local files</p>
+            <Upload
+              size={32}
+              className={`mb-3 transition-colors ${isDragging ? "text-[#a1a1a6] animate-bounce" : "text-[#a1a1a6] hover:text-white"}`}
+            />
+            <p className="text-sm font-semibold text-zinc-300">
+              Drag & Drop video files here
+            </p>
+            <p className="text-xs text-[#a1a1a6] mt-1">
+              or click to browse local files
+            </p>
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/*,.mkv"
               multiple
               className="hidden"
-              onChange={(e) => e.target.files && handleFileSelection(e.target.files)}
+              onChange={(e) =>
+                e.target.files && handleFileSelection(e.target.files)
+              }
             />
           </div>
 
@@ -461,14 +636,23 @@ E03 Girl of Steel 24m`}
                 Selected Files ({files.length})
               </p>
               {files.map((fileState) => {
-                const isUploading = fileState.status === "authorizing" || fileState.status === "uploading";
+                const isUploading =
+                  fileState.status === "authorizing" ||
+                  fileState.status === "uploading";
                 return (
                   <div
                     key={fileState.id}
                     className="flex flex-col bg-zinc-900 border border-white/10 px-4 py-3 rounded text-xs gap-1.5"
                   >
                     <div className="flex items-center gap-3">
-                      <FileVideo size={16} className={fileState.status === 'done' ? 'text-[#46d369]' : 'text-[#a1a1a6]'} />
+                      <FileVideo
+                        size={16}
+                        className={
+                          fileState.status === "done"
+                            ? "text-[#46d369]"
+                            : "text-[#a1a1a6]"
+                        }
+                      />
                       <span className="truncate flex-1 font-mono text-zinc-200 text-[11px]">
                         {fileState.name}
                       </span>
@@ -479,8 +663,29 @@ E03 Girl of Steel 24m`}
                       )}
 
                       {/* Action buttons */}
-                      {fileState.status === "error" && (
-                        <button type="button"
+                      {isUploading &&
+                        ["uploading_temp", "uploading_main"].includes(
+                          fileState.transferState || "",
+                        ) && (
+                          <button
+                            type="button"
+                            className="text-xs text-neutral-300 underline"
+                            onClick={() => {
+                              updateFileState(fileState.id, {
+                                status: "paused",
+                                transferStage:
+                                  "Upload paused. Completed parts are saved.",
+                              });
+                              void fileState.uploadInstance?.abort();
+                            }}
+                          >
+                            Pause
+                          </button>
+                        )}
+                      {(fileState.status === "error" ||
+                        fileState.status === "paused") && (
+                        <button
+                          type="button"
                           onClick={() => retryUpload(fileState.id)}
                           className="text-[#a1a1a6] hover:text-white flex-shrink-0"
                           title="Resume upload"
@@ -488,7 +693,8 @@ E03 Girl of Steel 24m`}
                           <RefreshCw size={13} className="hover:animate-spin" />
                         </button>
                       )}
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => removeFile(fileState.id)}
                         disabled={saving}
                         className="text-[#a1a1a6] hover:text-[#a1a1a6] flex-shrink-0 disabled:opacity-30"
@@ -497,19 +703,49 @@ E03 Girl of Steel 24m`}
                       </button>
                     </div>
 
-                    {fileState.status === "idle" && <span className="mt-0.5 text-xs text-[#a1a1a6]">Queued · uploads run two at a time</span>}
-                    {isUploading && fileState.errorMsg && <p role="status" className="text-xs text-amber-200">{fileState.errorMsg}</p>}
+                    {fileState.status === "paused" && (
+                      <p className="text-xs text-neutral-300">
+                        Upload paused. Completed parts are saved; resume when
+                        ready.
+                      </p>
+                    )}
+                    {fileState.status === "idle" && (
+                      <span className="mt-0.5 text-xs text-[#a1a1a6]">
+                        Queued · uploads run two at a time
+                      </span>
+                    )}
+                    {isUploading && (
+                      <p role="status" className="text-xs text-neutral-300">
+                        {fileState.transferStage || "Preparing upload…"}
+                        {fileState.safeToClose
+                          ? " Safe to close — the server keeps working."
+                          : " Keep this tab open."}
+                      </p>
+                    )}
+                    {isUploading && fileState.errorMsg && (
+                      <p role="status" className="text-xs text-amber-200">
+                        {fileState.errorMsg}
+                      </p>
+                    )}
                     {/* Progress Bar */}
                     {isUploading && (
                       <div className="flex items-center gap-2">
                         <div className="flex-1 bg-zinc-800 rounded-full h-1 overflow-hidden">
                           <div
                             className="bg-[#d571a8] h-full rounded-full transition-colors duration-300"
-                            style={{ width: `${fileState.progress}%` }}
+                            style={{
+                              width:
+                                fileState.safeToClose &&
+                                fileState.progress === 0
+                                  ? "100%"
+                                  : `${fileState.progress}%`,
+                            }}
                           />
                         </div>
                         <span className="text-xs text-[#a1a1a6] font-medium tracking-tighter w-7 text-right">
-                          {fileState.progress}%
+                          {fileState.safeToClose && fileState.progress === 0
+                            ? "…"
+                            : `${fileState.progress}%`}
                         </span>
                       </div>
                     )}
@@ -518,10 +754,15 @@ E03 Girl of Steel 24m`}
                         <CheckCircle2 size={10} /> Upload Complete
                       </span>
                     )}
-                    {fileState.status === "error" && fileState.progress > 0 && <p className="text-xs text-neutral-400">{fileState.progress}% uploaded · saved on Bunny</p>}
+                    {fileState.status === "error" && fileState.progress > 0 && (
+                      <p className="text-xs text-neutral-400">
+                        {fileState.progress}% uploaded · saved on the server
+                      </p>
+                    )}
                     {fileState.status === "error" && (
                       <span className="text-[#a1a1a6] font-medium text-xs   flex items-center gap-1 mt-0.5">
-                        <XCircle size={10} /> {fileState.errorMsg || "Upload Failed"}
+                        <XCircle size={10} />{" "}
+                        {fileState.errorMsg || "Upload Failed"}
                       </span>
                     )}
                   </div>
@@ -535,7 +776,6 @@ E03 Girl of Steel 24m`}
       {/* Reactive Match Preview Card */}
       <div className="admin-panel glass-surface border border-white/10 rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-
           <h3 className="text-xs font-medium text-white  ">
             3. Reactive Matching Preview
           </h3>
@@ -545,7 +785,10 @@ E03 Girl of Steel 24m`}
           <div className="text-center py-10 text-[#a1a1a6] border border-dashed border-white/10 rounded">
             <FolderOpen size={24} className="mx-auto mb-2 text-[#85858b]" />
             <p className="text-xs font-semibold">Ready to Match</p>
-            <p className="text-xs text-[#85858b] mt-1 ">Pasted metadata and dropped video files will align here automatically.</p>
+            <p className="text-xs text-[#85858b] mt-1 ">
+              Pasted metadata and dropped video files will align here
+              automatically.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto border border-white/10 rounded-xl bg-zinc-950/60">
@@ -597,7 +840,11 @@ E03 Girl of Steel 24m`}
                             </span>
                           ) : (
                             <span className="text-[#a1a1a6] font-medium flex items-center gap-1.5  text-xs animate-pulse">
-                              <Loader2 size={12} className="animate-spin text-[#a1a1a6]" /> Uploading
+                              <Loader2
+                                size={12}
+                                className="animate-spin text-[#a1a1a6]"
+                              />{" "}
+                              Uploading
                             </span>
                           )
                         ) : (
@@ -618,7 +865,8 @@ E03 Girl of Steel 24m`}
         {matchData.unmatchedFiles.length > 0 && (
           <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 p-4 rounded-xl text-xs space-y-2">
             <h4 className="font-medium   flex items-center gap-2">
-              ⚠️ The following selected files do not match any episode line in your text input:
+              ⚠️ The following selected files do not match any episode line in
+              your text input:
             </h4>
             <ul className="list-disc pl-5 font-mono text-[11px] space-y-1.5 text-zinc-300">
               {matchData.unmatchedFiles.map((uf) => (
@@ -632,7 +880,9 @@ E03 Girl of Steel 24m`}
               ))}
             </ul>
             <p className="text-xs text-[#a1a1a6]">
-              To map them, make sure each line in the text area includes the corresponding identifier (e.g. <code>E01</code>) present in the video file's name.
+              To map them, make sure each line in the text area includes the
+              corresponding identifier (e.g. <code>E01</code>) present in the
+              video file's name.
             </p>
           </div>
         )}
@@ -654,11 +904,13 @@ E03 Girl of Steel 24m`}
 
       {hasUnmatchedLines && (
         <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-4 rounded-xl text-xs font-medium leading-normal">
-          Some parsed episode lines are missing matching video files. Make sure to upload the matching videos before saving.
+          Some parsed episode lines are missing matching video files. Make sure
+          to upload the matching videos before saving.
         </div>
       )}
 
-      <button type="button"
+      <button
+        type="button"
         onClick={handleSave}
         disabled={!allDone || saving || anyUploading}
         className="admin-primary-action w-full bg-[#5a5a60] hover:bg-white/15 disabled:bg-zinc-800 disabled:text-[#85858b] disabled:opacity-40 disabled:cursor-not-allowed py-4 rounded font-medium text-sm   transition-colors duration-150 flex items-center justify-center gap-2  "
@@ -669,7 +921,8 @@ E03 Girl of Steel 24m`}
           </>
         ) : anyUploading ? (
           <>
-            <Loader2 size={16} className="animate-spin" /> Uploading Video Files...
+            <Loader2 size={16} className="animate-spin" /> Uploading Video
+            Files...
           </>
         ) : !allDone ? (
           <>
@@ -677,7 +930,10 @@ E03 Girl of Steel 24m`}
           </>
         ) : (
           <>
-            <Save size={16} /> Add Mapped Episodes to Draft · {seasonSelection === "new" ? "New Season" : `Season ${seasonSelection.includes("existing_id_") ? existingSeasons.find(s => `existing_id_${s.id}` === seasonSelection)?.number : seasonSelection.replace("existing_num_", "")}`}
+            <Save size={16} /> Add Mapped Episodes to Draft ·{" "}
+            {seasonSelection === "new"
+              ? "New Season"
+              : `Season ${seasonSelection.includes("existing_id_") ? existingSeasons.find((s) => `existing_id_${s.id}` === seasonSelection)?.number : seasonSelection.replace("existing_num_", "")}`}
           </>
         )}
       </button>

@@ -182,3 +182,15 @@ Use the matching origin for any `NEXTAUTH_URL_INTERNAL` override as well. Provid
 Both logout controls await NextAuth session termination with automatic redirects disabled, then navigate to `/auth` on the browser's current origin. The viewer clears its selected profile only after sign-out succeeds. Failed sign-out retains the current page/selection and offers a retry. Server redirect callbacks accept only URLs on the configured origin and reject stale aliases, external hosts, credentials in URLs, and unsafe schemes. An invalid callback falls back to the current app's `/auth` page.
 
 The viewer config-sync script keeps its local auth URL independent of the admin's port. Put local viewer overrides in `.env.app.local`; `.env` is generated. Authentication secrets remain private and are not part of the report or client code. Regression tests are in `tests/authRedirect.test.cjs`.
+
+## Creating movies and series
+
+The Movies and Series catalogue headers always provide an Add action, including when the catalogue is populated. Both creation pages use the app's glass theme with section navigation, a desktop artwork preview, required-item checklist, and a persistent Publish action. The checklist is also available as a compact disclosure on smaller screens.
+
+Required movie setup is title, synopsis, genre, runtime, region, a completed feature upload, and landscape artwork. The movie trailer and portrait poster are optional. Required series setup is title, synopsis, genre, region, a completed trailer upload, and at least one complete episode; its landscape artwork and poster are optional. These distinctions follow the existing API validations.
+
+Credits, release facts, language information, and extras are collapsed until opened. Invalid native fields reopen their disclosure so the validation target is visible. Series seasons and episodes can be collapsed without unmounting their upload controls. Switching episode entry modes keeps both panels mounted so an active upload is not cancelled. Existing server-draft scopes, debounce, upload-session recovery, and publish checkpoints remain in use. The readiness checklist summarizes required assets; the existing checkpoint flush remains the final guard against publishing during an active upload or with unmapped queued files.
+
+### Temporary video upload staging
+
+See [VIDEO_UPLOADS.md](docs/VIDEO_UPLOADS.md) for B2 setup, the 10 GB routing rule, independent drafts, upload states, recovery, and scheduled cleanup. Upload settings are server-only in the admin application.

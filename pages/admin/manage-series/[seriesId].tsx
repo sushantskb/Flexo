@@ -3,7 +3,7 @@ import { useCatalogueRefresh } from "@/hooks/useCatalogueRefresh";
 import { seriesEditorForm } from "@/lib/catalogueEditor";
 import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
 import DraftStatus from "@/components/DraftStatus";
-import { UploadDraftScope } from "@/components/UploadDraftScope";
+import { UploadDraftScope, UploadDraftReady } from "@/components/UploadDraftScope";
 import { useUploadDraftScope } from "@/components/UploadDraftScope";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
@@ -16,8 +16,6 @@ import useGetRegions from "@/hooks/useRegions";
 import VideoUploader from "@/components/VideoUploader";
 import ImageUploader from "@/components/ImageUploader";
 import useCurrentUser from "@/hooks/useCurrentUser";
-import * as tus from "tus-js-client";
-import { authorizeBunnyUpload, bunnyUploadOptions, bunnyUploadError, saveUploadSession } from "@/lib/bunnyUpload";
 import BulkUploadTab from "@/components/BulkUploadTab";
 import { useToast } from "@/components/Toast";
 import CatalogueMetadataFields from "@/components/CatalogueMetadataFields";
@@ -65,197 +63,69 @@ function EpisodeRowCard({
   onRemove: (id: string) => void;
   canRemove: boolean;
 }) {
-  const draftScope = useUploadDraftScope();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadRef = useRef<tus.Upload | null>(null);
-
-  const startUpload = useCallback(
-    async (file: File) => {
-      onUpdate(row.id, { file, status: "authorizing", progress: 0, videoId: "", errorMsg: undefined });
-
-      try {
-        const credentials = await authorizeBunnyUpload(file, draftScope);
-        const { videoId } = credentials;
-        if (credentials.completed) { onUpdate(row.id, { status: "done", videoId, progress: 100 }); return; }
-
-        onUpdate(row.id, { status: "uploading", progress: Math.floor((credentials.uploadedBytes || 0) / file.size * 100) });
-
-        const upload = new tus.Upload(file, {
-          ...bunnyUploadOptions(file, credentials, (message) => onUpdate(row.id, { errorMsg: message })),
-          onProgress: (uploaded, total) => {
-            onUpdate(row.id, { progress: Math.round((uploaded / total) * 100), errorMsg: undefined });
-          },
-          onSuccess: async () => {
-            try { await saveUploadSession(videoId, { completed: true }); } catch (error) { onUpdate(row.id, { status: "error", errorMsg: error instanceof Error ? error.message : "Could not save checkpoint." }); return; }
-            onUpdate(row.id, { status: "done", videoId, progress: 100 });
-          },
-          onError: (err) => {
-            onUpdate(row.id, { status: "error", errorMsg: bunnyUploadError(err) });
-          },
-        });
-
-        uploadRef.current = upload;
-        upload.start();
-      } catch (err) {
-        onUpdate(row.id, { status: "error", errorMsg: err instanceof Error ? err.message : "Could not authorize upload." });
-      }
-    },
-    [row.id, userEmail, onUpdate]
-  );
-
-  useEffect(() => () => { void uploadRef.current?.abort().catch(() => {}); }, []);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file) {
-      void uploadRef.current?.abort().catch(() => {});
-      uploadRef.current = null;
-      startUpload(file);
-    }
-  };
-
-  const isUploading = row.status === "authorizing" || row.status === "uploading";
-  const isDone = row.status === "done";
-
+  const isUploading =
+    row.status === "authorizing" || row.status === "uploading";
   return (
-    <div className="group relative glass-surface border border-white/10 hover:border-zinc-700 rounded-xl overflow-hidden transition-colors duration-200">
-      <div className="flex items-start gap-4 p-5">
-        {/* Episode number badge */}
-        <div className="w-8 h-8 rounded-full glass-cta text-white flex items-center justify-center flex-shrink-0 mt-1 text-xs font-medium ">
-          {index + 1}
-        </div>
-
-        <div className="flex-1 min-w-0 space-y-4">
-          {/* Title + Duration row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
-                Episode Title <span className="text-[#a1a1a6]">*</span>
-              </label>
-              <input
-                placeholder="e.g. The Beginning"
-                value={row.title}
-                onChange={(e) => onUpdate(row.id, { title: e.target.value })}
-                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#85858b]"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
-                Duration <span className="text-[#a1a1a6]">*</span>
-              </label>
-              <input
-                placeholder="e.g. 42m or 1h 5m"
-                value={row.duration}
-                onChange={(e) => onUpdate(row.id, { duration: e.target.value })}
-                className="w-full glass-inset hover:bg-white/15 border-b-2 border-transparent focus:border-[#d571a8] px-4 py-2.5 rounded text-sm text-white outline-none transition-colors duration-200 placeholder:text-[#85858b]"
-              />
-            </div>
-          </div>
-
-          {/* Video upload area */}
-          <div>
-            <label className="text-xs font-medium   text-[#a1a1a6] mb-1.5 block">
-              Video File <span className="text-[#a1a1a6]">*</span>
-            </label>
-
-            {isDone ? (
-              <div className="flex items-center gap-3 bg-[#46d369]/10 border border-[#46d369]/30 rounded px-4 py-3.5">
-                <CheckCircle2 size={18} className="text-[#46d369] flex-shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[#46d369] text-sm font-medium">Upload complete</p>
-                  <p className="text-[#a1a1a6] text-xs font-mono truncate mt-0.5">{row.file?.name}</p>
-                </div>
-                <button
-                  onClick={() => {
-                    onUpdate(row.id, { status: "idle", videoId: "", progress: 0, file: null });
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  className="text-[#a1a1a6] hover:text-white text-xs underline font-medium flex-shrink-0"
-                >
-                  Replace
-                </button>
-              </div>
-            ) : isUploading ? (
-              <div className="bg-zinc-950 border border-white/10 rounded px-4 py-3.5">
-                <div className="flex items-center gap-2.5 mb-2.5">
-                  <Loader2 size={15} className="animate-spin text-[#a1a1a6] flex-shrink-0" />
-                  <span className="text-[#a1a1a6] text-sm font-semibold">
-                    {row.status === "authorizing" ? "Authorizing..." : row.errorMsg || `Uploading... ${row.progress}%`}
-                  </span>
-                  <span className="ml-auto text-[#a1a1a6] text-xs font-mono truncate max-w-[200px]">{row.file?.name}</span>
-                </div>
-                <div className="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="bg-[#d571a8] h-full rounded-full transition-colors duration-300"
-                    style={{ width: `${row.progress}%` }}
-                  />
-                </div>
-              </div>
-            ) : row.status === "error" ? (
-              <div className="flex items-center gap-3 bg-red-950/20 border border-red-500/20 rounded px-4 py-3.5">
-                <XCircle size={18} className="text-red-300 flex-shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-red-300 text-sm font-medium">Upload failed</p>
-                  <p className="text-[#a1a1a6] text-xs mt-0.5">{row.errorMsg}</p>
-                </div>
-                <button
-                  onClick={() => {
-                    if (uploadRef.current) {
-                      onUpdate(row.id, { status: "uploading", errorMsg: undefined });
-                      uploadRef.current.start();
-                    } else if (row.file) startUpload(row.file);
-                    else fileInputRef.current?.click();
-                  }}
-                  className="text-zinc-300 hover:text-white text-xs underline font-medium flex-shrink-0"
-                >
-                  Resume
-                </button>
-                <button type="button" onClick={() => fileInputRef.current?.click()} className="shrink-0 text-xs text-zinc-300 underline hover:text-white">Choose file</button>
-              </div>
-            ) : (
-              <div
-                className="flex flex-col items-center justify-center w-full h-24 border border-dashed border-zinc-700 hover:border-white/20 glass-inset hover:bg-white/10 rounded cursor-pointer transition-colors duration-200 py-4 group/drop"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={18} className="text-[#a1a1a6] group-hover/drop:text-[#a1a1a6] mb-1.5 transition-colors" />
-                <p className="text-xs text-[#a1a1a6] group-hover/drop:text-white transition-colors font-medium">
-                  Click to select video file
-                </p>
-                <p className="text-xs text-[#85858b] mt-0.5">MP4 or MKV preferred</p>
-              </div>
-            )}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="video/*"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-          </div>
-        </div>
-
-        {/* Remove button */}
+    <div className="glass-surface rounded-xl border border-white/10 p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h4 className="text-sm font-medium">Episode {index + 1}</h4>
         {canRemove && (
           <button
+            type="button"
             onClick={() => onRemove(row.id)}
             disabled={isUploading}
-            className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-[#a1a1a6] hover:text-[#a1a1a6] hover:bg-white/[0.08] transition-colors duration-150 disabled:opacity-30 disabled:cursor-not-allowed mt-1"
+            aria-label={`Remove episode ${index + 1}`}
+            className="text-neutral-400 disabled:opacity-30"
           >
             <Trash2 size={16} />
           </button>
         )}
       </div>
-
-      {/* Active upload progress stripe */}
-      {isUploading && (
-        <div className="absolute bottom-0 left-0 h-[3px] bg-zinc-800 w-full">
-          <div
-            className="h-full bg-[#5a5a60] transition-colors duration-300"
-            style={{ width: `${row.progress}%` }}
+      <div className="mb-4 grid gap-4 sm:grid-cols-2">
+        <label className="text-xs text-neutral-400">
+          Episode title *
+          <input
+            value={row.title}
+            placeholder="e.g. The Beginning"
+            onChange={(event) =>
+              onUpdate(row.id, { title: event.target.value })
+            }
+            className="glass-inset mt-2 w-full rounded-lg px-4 py-3 text-sm text-white"
           />
-        </div>
+        </label>
+        <label className="text-xs text-neutral-400">
+          Duration *
+          <input
+            value={row.duration}
+            placeholder="e.g. 24m"
+            onChange={(event) =>
+              onUpdate(row.id, { duration: event.target.value })
+            }
+            className="glass-inset mt-2 w-full rounded-lg px-4 py-3 text-sm text-white"
+          />
+        </label>
+      </div>
+      <VideoUploader
+        slot={`episode-row:${row.id}`}
+        label={`Upload video for episode ${index + 1}`}
+        onStateChange={(state) =>
+          onUpdate(row.id, {
+            status:
+              state.state === "ready"
+                ? "done"
+                : state.state === "failed"
+                  ? "error"
+                  : "uploading",
+            progress: state.progress,
+            errorMsg: state.state === "failed" ? state.message : undefined,
+          })
+        }
+        onSuccess={(videoId) =>
+          onUpdate(row.id, { videoId, status: "done", progress: 100 })
+        }
+      />
+      {row.videoId && (
+        <p className="mt-3 text-xs text-emerald-300">Video linked</p>
       )}
     </div>
   );
@@ -574,6 +444,7 @@ export default function EditSeriesPage() {
 
   return (
     <UploadDraftScope.Provider value={`series:${seriesId}`}>
+    <UploadDraftReady.Provider value={draft.ready}>
     <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
       <div className="max-w-5xl mx-auto">
         <DraftStatus editing status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
@@ -654,7 +525,7 @@ export default function EditSeriesPage() {
                   <span className="truncate flex-1 font-mono">{data.trailerUrl}</span>
                 </div>
               )}
-              <VideoUploader onSuccess={(id) => setForm((previous) => ({ ...previous, trailerId: id }))} />
+              <VideoUploader slot="trailer" onSuccess={(id) => setForm((previous) => ({ ...previous, trailerId: id }))} />
             </div>
             <div className="space-y-2">
               <label className="text-xs font-medium   text-[#a1a1a6] block">Thumbnail Image</label>
@@ -833,6 +704,7 @@ export default function EditSeriesPage() {
         </fieldset>
       </div>
     </div>
+    </UploadDraftReady.Provider>
     </UploadDraftScope.Provider>
   );
 }

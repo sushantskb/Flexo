@@ -298,3 +298,37 @@ model AdminUpload {
 
   @@index([ownerId, scope, fingerprint, libraryId])
 }
+
+// Temporary upload reservations are shared across all administrators/tabs.
+model StagingQuota {
+  id            String @id @map("_id")
+  reservedBytes Float  @default(0)
+}
+
+model StagedUpload {
+  id             String   @id @map("_id")
+  ownerId        String   @db.ObjectId
+  scope          String
+  slot           String
+  fingerprint    String
+  name           String
+  size           Float
+  contentType    String
+  objectKey      String
+  uploadId       String?
+  objectVersion  String?
+  state          String   @default("initializing")
+  config         String
+  videoId        String?
+  submittedAt    DateTime?
+  attempt        Int      @default(0)
+  lockToken      String?
+  lockUntil      DateTime @default(now())
+  lastError      String?
+  released       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([ownerId, scope, slot, fingerprint])
+  @@index([state, updatedAt])
+}

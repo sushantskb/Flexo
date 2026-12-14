@@ -18,7 +18,7 @@ function modules(db = {}, network = async () => { throw Error('unexpected reques
     cache[name] = exports;
     const requireModule = (id) => {
       if (id === 'crypto') return { default: crypto };
-      if (id === '@/lib/prismadb') return { default: db };
+      if (id === '@/lib/prismadb') return { default: { stagedUpload: { count: async () => 0 }, ...db } };
       if (id.startsWith('@/lib/')) return load(id.slice('@/lib/'.length));
       throw Error(`Unexpected module ${id}`);
     };
@@ -103,6 +103,7 @@ function memoryDatabase() {
   });
   const update = (record, data) => { Object.assign(record, { updatedAt: new Date() }, data); return structuredClone(record); };
   const db = {
+    stagedUpload: { count: async () => 0, findMany: async () => [], update: async () => {} },
     bunnyConfiguration: { findUnique: async () => state.active, upsert: async ({ create, update: changed }) => state.active = state.active ? { ...state.active, ...changed } : create },
     bunnyMigration: {
       findUnique: async () => state.job && structuredClone(state.job),

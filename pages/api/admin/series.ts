@@ -1,3 +1,4 @@
+import { isNewTitleScope } from "@/lib/uploadPolicy";
 import { normalizeSeriesDraft, seriesDraftErrors } from "@/lib/seriesDraft";
 import { publishDraft, DraftError } from "@/lib/adminDrafts";
 import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
@@ -33,7 +34,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       cast: Array.isArray(cast) ? cast.map((name: string) => ({ name })) : [],
     });
 
-    const series = await publishDraft(currentUser.id, "series:new", req.body.draft, async (tx) => tx.series.create({
+    const scope = req.body.draft?.scope || "series:new";
+    if (typeof scope !== "string" || !isNewTitleScope(scope, "series")) throw new DraftError("Invalid publishing draft.", 400);
+    const series = await publishDraft(currentUser.id, scope, req.body.draft, async (tx) => tx.series.create({
       data: {
         title,
         description,

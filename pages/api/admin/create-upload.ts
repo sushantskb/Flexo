@@ -27,13 +27,33 @@ async function handler(
         const file = req.body.file;
         if (!file || typeof file.name !== "string" || !Number.isFinite(file.size) || file.size <= 0 || !Number.isFinite(file.lastModified)) return res.status(400).json({ error: "Select a valid local video file." });
         const fingerprint = crypto.createHash("sha256").update(JSON.stringify([file.name, file.size, file.lastModified])).digest("hex");
-        const previous = await prismadb.adminUpload.findFirst({ where: { ownerId: currentUser.id, scope, fingerprint, libraryId } });
+        let previous = await prismadb.adminUpload.findFirst({ where: { ownerId: currentUser.id, scope, fingerprint, libraryId } });
+        if (previous) {
+          const existingVideo = await axios.get(`https://video.bunnycdn.com/library/${libraryId}/videos/${previous.id}`, {
+            headers: { AccessKey: apiKey }, timeout: 10000, validateStatus: () => true,
+          });
+          if (existingVideo.status === 404) {
+            // A deleted remote video cannot accept a signed TUS upload. Remove
+            // only its stale checkpoint, then authorize a fresh video below.
+            await prismadb.adminUpload.deleteMany({ where: { id: previous.id, ownerId: currentUser.id, scope, fingerprint, libraryId } });
+            previous = null;
+          } else if (existingVideo.status < 200 || existingVideo.status >= 300) {
+            return res.status(502).json({ error: "Could not verify the saved video upload. Your checkpoint is retained; retry shortly." });
+          }
+        }
         let videoId = previous?.id;
         if (!videoId) {
           const videoResponse = await axios.post(`https://video.bunnycdn.com/library/${libraryId}/videos`, { title }, { headers: { AccessKey: apiKey, "Content-Type": "application/json" } });
           videoId = videoResponse.data.guid;
           if (typeof videoId !== "string") throw new Error("Bunny did not return a video ID.");
           await prismadb.adminUpload.create({ data: { id: videoId, ownerId: currentUser.id, scope, fingerprint, libraryId } });
+        }
+
+        // A new direct upload replaces this slot's prior completed background
+        // result. Keep its video, but stop restoring it over the newer draft ID.
+        const slot = req.body.slot;
+        if (typeof slot === "string" && slot.length > 0 && slot.length <= 160) {
+          await prismadb.stagedUpload.updateMany({ where: { ownerId: currentUser.id, scope, slot, state: "ready" }, data: { slot: `retired:${slot}` } });
         }
 
         const expires = Math.floor(Date.now() / 1000) + 86400;
@@ -56,7 +76,7 @@ async function handler(
           } else if (head.status >= 200 && head.status < 300) {
             const offset = Number(head.headers["upload-offset"]);
             if (Number.isFinite(offset) && offset >= 0 && offset <= file.size) uploadedBytes = offset;
-          } else return res.status(502).json({ error: `Bunny could not resume the saved upload (HTTP ${head.status}). Your saved chunks have been kept.` });
+          } else return res.status(502).json({ error: `The video server could not resume the saved upload (HTTP ${head.status}). Your saved chunks have been kept.` });
         }
         return res.json({
             videoId,
@@ -73,7 +93,7 @@ async function handler(
         const providerMessage = error?.response?.data?.Message || error?.response?.data?.message;
         console.error("Upload initialization failed:", { status: error?.response?.status, message: providerMessage || error?.message });
         return res.status(502).json({
-            error: providerMessage ? `Video service rejected the upload: ${providerMessage}` : "Could not initialize the video upload. Check the server log and Bunny credentials.",
+            error: "Could not initialize the video upload. Check the video server settings.",
         });
     }
 }

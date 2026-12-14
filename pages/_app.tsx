@@ -1,5 +1,6 @@
 import "@/styles/globals.css";
 import "@/styles/studio-dashboard.css";
+import "@/styles/catalogue-create.css";
 import type { AppProps } from "next/app";
 import { SessionProvider } from "next-auth/react";
 import { ToastProvider } from "@/components/Toast";

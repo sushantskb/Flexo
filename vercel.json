@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/admin/staging/maintenance", "schedule": "0 3 * * *" }
+  ]
+}

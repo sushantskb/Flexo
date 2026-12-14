@@ -113,6 +113,8 @@ export async function migrationStatus() {
 }
 
 export async function startMigration(raw: unknown, allowMp4: boolean) {
+  const pendingUploads = await prismadb.stagedUpload.count({ where: { state: { notIn: ["ready", "cancelled", "expired"] } } });
+  if (pendingUploads) throw new MigrationError("Finish or cancel pending video uploads before moving the video library.");
   const destination = validateBunnyConfig(raw);
   const source = await getBunnyConfig();
   if (source.libraryId === destination.libraryId || source.hostname === destination.hostname) throw new MigrationError("Choose a different destination library and CDN hostname.");
@@ -250,6 +252,9 @@ export async function switchLibrary(job: BunnyMigration, source: BunnyConfig, de
     for (const draft of await tx.adminDraft.findMany({ where: { publishedId: null } })) {
       const next = rewriteDraft(draft.data);
       if (JSON.stringify(next) !== JSON.stringify(draft.data)) await tx.adminDraft.update({ where: { id: draft.id }, data: { data: next, revision: { increment: 1 } } });
+    }
+    for (const staged of await tx.stagedUpload.findMany({ where: { state: "ready", videoId: { in: [...mapping.keys()] } } })) {
+      await tx.stagedUpload.update({ where: { id: staged.id }, data: { videoId: mapping.get(staged.videoId!)!, config: sealConfig(destination) } });
     }
     for (const upload of await tx.adminUpload.findMany({ where: { libraryId: source.libraryId } })) {
       const nextId = mapping.get(upload.id);

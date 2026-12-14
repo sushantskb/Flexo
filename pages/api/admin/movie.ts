@@ -1,3 +1,4 @@
+import { isNewTitleScope } from "@/lib/uploadPolicy";
 import { publishDraft, DraftError } from "@/lib/adminDrafts";
 import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
@@ -42,7 +43,9 @@ async function handler(
     const trailerUrl = trailerId ? await signHlsUrl(trailerId) : null;
     const metadata = await movieMetadataData(req.body.metadata);
 
-    const movie = await publishDraft(currentUser.id, "movie:new", req.body.draft, async (tx) => tx.movie.create({
+    const scope = req.body.draft?.scope || "movie:new";
+    if (typeof scope !== "string" || !isNewTitleScope(scope, "movie")) throw new DraftError("Invalid publishing draft.", 400);
+    const movie = await publishDraft(currentUser.id, scope, req.body.draft, async (tx) => tx.movie.create({
       data: {
         title,
         description,

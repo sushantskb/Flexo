@@ -610,3 +610,17 @@ body {
     transition: none !important;
   }
 }
+
+@keyframes upload-progress-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(334%); }
+}
+.upload-progress-indeterminate {
+  animation: upload-progress-travel 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload-progress-indeterminate {
+    animation: none;
+    transform: translateX(116%);
+  }
+}
