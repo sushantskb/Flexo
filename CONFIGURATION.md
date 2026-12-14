@@ -155,3 +155,30 @@ caches. It no longer reloads the entire series page or leaves the movie editor.
 The server-draft hook accepts the published baseline and resumes automatic draft
 saving for the next edit. Background catalogue fetches update pristine forms
 but cannot replace pending edits or a saved, unpublished server draft.
+
+## Studio audience analytics
+
+See [Audience analytics: parameters, formulas, and retention policy](docs/AUDIENCE_ANALYTICS.md) for the complete calculation specification and examples.
+
+The studio overview and `/admin/analytics` use an admin-only `/api/admin/analytics` endpoint. Reports revalidate on focus/reconnect and every 30 seconds while visible. They show all-time measurements, not invented daily trends. Views are qualified **unique viewer × title** starts (not playback sessions); profiles count separately. Watch hours are summed actual playback deltas, including rewatches, and never use seek position as elapsed viewing time. All recorded time contributes to hours; at least 120 seconds qualifies a viewer/title for retention (short movies qualify at half the runtime).
+
+Dropped viewers are an inactivity **snapshot**, never a permanent flag. Defaults: movies 7 days; series 14 days. Report controls allow 3/7/14/30/60/90 days independently. A viewer is dropped only after meaningful viewing, incomplete content and the full inactivity window. Any positive playback delta on any episode resets the series window. Completion requires reaching 95% of a movie, or every currently published episode; completed milestones survive rewatches and resume resets. Newly published episodes store `publishedAt` and restart the series grace period. Ordinary metadata edits do not extend it. Legacy episodes without publication dates use the series creation date.
+
+`WatchEngagement` persists each viewer/asset's actual time, maximum percentage, completion milestone and last actual playback independently of `WatchProgress`. Resume-card deletion does not delete these analytics. Surviving legacy progress is used until that viewer/asset has a durable record, then it is superseded without double-counting. Already deleted legacy history and historical completions overwritten before this recorder existed cannot be reconstructed. The viewer deployment must include the new recorder for durable collection; deploy the admin's canonical Prisma schema to both applications. No historical start/session counts are inferred from `updatedAt`.
+
+The new model has a deterministic primary key and indexes on movie/series plus last playback time. On a database that has not received the canonical schema indexes, apply the additive schema with `prisma db push` after reviewing its output; never force acceptance of destructive changes. Raw viewer IDs are not exposed by the analytics API. Changing the inactivity controls recalculates the report and does not mutate viewing records.
+
+## Authentication origins and logout
+
+`NEXTAUTH_URL` must name this application, not the other app or an old Vercel alias:
+
+| Application | Local URL | Production URL |
+| --- | --- | --- |
+| Viewer | `http://localhost:3000` | `https://flixo-ott.vercel.app` |
+| Admin | `http://localhost:3001` | `https://flixo-admin.vercel.app` |
+
+Use the matching origin for any `NEXTAUTH_URL_INTERNAL` override as well. Provider callback URLs are under that app's `/api/auth/callback/<provider>` path. Vercel environment updates take effect on a new deployment. Keep OAuth-provider registrations aligned with the production callback URL.
+
+Both logout controls await NextAuth session termination with automatic redirects disabled, then navigate to `/auth` on the browser's current origin. The viewer clears its selected profile only after sign-out succeeds. Failed sign-out retains the current page/selection and offers a retry. Server redirect callbacks accept only URLs on the configured origin and reject stale aliases, external hosts, credentials in URLs, and unsafe schemes. An invalid callback falls back to the current app's `/auth` page.
+
+The viewer config-sync script keeps its local auth URL independent of the admin's port. Put local viewer overrides in `.env.app.local`; `.env` is generated. Authentication secrets remain private and are not part of the report or client code. Regression tests are in `tests/authRedirect.test.cjs`.

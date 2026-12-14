@@ -54,7 +54,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       for (const episodes of groups) {
         if (!Array.isArray(episodes) || episodes.some((episode) => !episode.title?.trim() || !episode.videoId || !episode.duration?.trim())) return res.status(400).json({ message: "Each staged episode needs a title, completed video, and duration." });
       }
-      const readyGroups = await Promise.all(groups.map((episodes) => Promise.all(episodes.map(async (episode) => ({ title: episode.title.trim(), duration: episode.duration.trim(), videoUrl: await signHlsUrl(episode.videoId) })))));
+      const readyGroups = await Promise.all(groups.map((episodes) => Promise.all(episodes.map(async (episode) => ({ title: episode.title.trim(), duration: episode.duration.trim(), videoUrl: await signHlsUrl(episode.videoId), publishedAt: new Date() })))));
       const series = await publishDraft(currentUser.id, `series:${seriesId}`, req.body.draft, async (tx) => {
         let groupIndex = 0;
         const currentSeasons = await tx.season.findMany({ where: { seriesId }, select: { id: true, number: true } });

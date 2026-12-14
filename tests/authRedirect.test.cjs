@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');
+function load(file,extra={}) {const ex={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:ex,URL,...extra});return ex;}
+const {sameOriginAuthRedirect}=load('lib/authRedirect.ts');
+for(const baseUrl of ['http://localhost:3000','http://localhost:3001','https://flixo-ott.vercel.app','https://flixo-admin.vercel.app']) {
+ test('keeps valid paths and absolute callbacks on '+baseUrl,()=>{assert.equal(sameOriginAuthRedirect({baseUrl,url:'/auth'}),baseUrl+'/auth');assert.equal(sameOriginAuthRedirect({baseUrl,url:baseUrl+'/profiles?x=1'}),baseUrl+'/profiles?x=1');});
+ test('rejects stale hosts, external origins and unsafe schemes on '+baseUrl,()=>{for(const url of ['https://flixo-phi.vercel.app/auth','//evil.example/auth','javascript:alert(1)','https://evil.example','https://attacker@'+new URL(baseUrl).host+'/auth','http://[invalid'])assert.equal(sameOriginAuthRedirect({baseUrl,url}),baseUrl+'/auth');});
+ test('logout awaits session clear and ignores stale server callback on '+baseUrl,async()=>{const calls=[];const helper=load('lib/signOut.ts',{window:{location:{origin:baseUrl,replace:url=>calls.push(['navigate',url])}},require:()=>({signOut:async options=>{calls.push(['signOut',options]);return{url:'https://flixo-phi.vercel.app'};}})});await helper.signOutOnCurrentOrigin(()=>calls.push(['clear']));assert.equal(calls[0][0],'signOut');assert.equal(calls[0][1].redirect,false);assert.equal(calls[0][1].callbackUrl,baseUrl+'/auth');assert.equal(calls[1][0],'clear');assert.equal(calls[2][1],baseUrl+'/auth');});
+}
+test('failed logout retains local selection and does not navigate',async()=>{let cleared=false,navigated=false;const helper=load('lib/signOut.ts',{window:{location:{origin:'http://localhost:3001',replace:()=>{navigated=true}}},require:()=>({signOut:async()=>{throw Error('network')}})});await assert.rejects(helper.signOutOnCurrentOrigin(()=>{cleared=true}));assert.equal(cleared,false);assert.equal(navigated,false);});

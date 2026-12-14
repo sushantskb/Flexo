@@ -1,60 +1,179 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { signOut, useSession } from "next-auth/react";
-import { LogOut } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { signOutOnCurrentOrigin } from "@/lib/signOut";
+import { useEffect, useRef, useState } from "react";
+import {
+  BarChart3,
+  ChevronDown,
+  Clapperboard,
+  Film,
+  Home,
+  LogOut,
+  MapPin,
+  Radio,
+  Tv,
+} from "lucide-react";
 
 const items = [
-  { label: "Overview", href: "/admin" },
-  { label: "Movies", href: "/admin/movies" },
-  { label: "Series", href: "/admin/manage-series" },
-  { label: "Video Hosting", href: "/admin/video-hosting" },
-  { label: "Regions", href: "/admin/add-regions" },
+  { label: "Overview", href: "/admin", icon: Home },
+  { label: "Audience", href: "/admin/analytics", icon: BarChart3 },
+  { label: "Movies", href: "/admin/movies", icon: Film },
+  { label: "Series", href: "/admin/manage-series", icon: Tv },
+  { label: "Video hosting", href: "/admin/video-hosting", icon: Radio },
+  { label: "Regions", href: "/admin/add-regions", icon: MapPin },
 ];
 
 export default function AdminNav() {
   const router = useRouter();
   const { data: session } = useSession();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const accountRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const name = session?.user?.name || "Administrator";
+  const active = (href: string) =>
+    href === "/admin"
+      ? router.pathname === href
+      : router.pathname.startsWith(href) ||
+        (href === "/admin/movies" && router.pathname === "/admin/add-movies") ||
+        (href === "/admin/manage-series" &&
+          router.pathname === "/admin/add-series");
+
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!accountRef.current?.contains(event.target as Node))
+        setAccountOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+        if (accountRef.current?.contains(document.activeElement))
+          accountButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
 
   return (
-    <header className="admin-nav glass-nav sticky top-0 z-50 border-b border-white/10">
-      <div className="mx-auto flex h-20 max-w-7xl items-center gap-8 px-4 sm:px-6 lg:px-8">
-        <Link href="/admin" className="flex shrink-0 items-center gap-2" aria-label="Flixo admin home">
-          <span className="flex h-14 w-32 items-center justify-center overflow-hidden">
-            <img src="/logo_transparent.png" alt="Flixo" className="h-40 w-40 max-w-none object-contain" />
+    <>
+      <header className="admin-nav studio-header">
+        <Link
+          href="/admin"
+          className="studio-brand"
+          aria-label="Flixo Studio home"
+        >
+          <span className="studio-brand-mark">
+            <Clapperboard size={21} strokeWidth={1.7} />
           </span>
-          <span className="border-l border-white/10 pl-3 text-xs font-medium text-neutral-400">
-            Studio
+          <span>
+            Flixo <span className="studio-brand-secondary">Studio</span>
           </span>
         </Link>
-
-        <nav className="hidden h-full items-center gap-7 md:flex" aria-label="Admin navigation">
-          {items.map(({ label, href }) => {
-            const active = href === "/admin" ? router.pathname === href : router.pathname.startsWith(href);
-            return (
-              <Link key={href} href={href} className={`group admin-nav-link relative flex h-full items-center text-sm font-medium transition-colors ${active ? "text-white" : "text-neutral-400 hover:text-white"}`}>
-                {label}
-                <span className={`absolute bottom-5 left-0 h-0.5 w-full rounded-full bg-[#d571a8] transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-60"}`} />
-              </Link>
-            );
-          })}
+        <nav className="studio-top-nav" aria-label="Main navigation">
+          {items.slice(0, 4).map(({ label, href }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active(href) ? "page" : undefined}
+              className={active(href) ? "is-active" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
         </nav>
-
-        <div className="ml-auto flex items-center gap-3 sm:gap-4">
-          <span className="hidden max-w-44 truncate text-xs text-neutral-400 lg:block">{session?.user?.email}</span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 glass-inset text-sm font-medium text-white" aria-hidden="true">
-            {session?.user?.email?.charAt(0).toUpperCase() || "A"}
-          </span>
-          <button onClick={() => signOut({ callbackUrl: "/auth" })} className="rounded-lg border border-white/10 bg-white/5 p-2.5 text-neutral-300 transition-colors duration-150 hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
-            <LogOut size={17} />
+        <div
+          className="studio-account"
+          ref={accountRef}
+          onBlur={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              setAccountOpen(false);
+          }}
+        >
+          <button
+            ref={accountButtonRef}
+            type="button"
+            className="studio-account-chip"
+            aria-expanded={accountOpen}
+            aria-controls="studio-account-dropdown"
+            onClick={() => setAccountOpen(!accountOpen)}
+          >
+            <span className="studio-avatar">
+              {(session?.user?.name || session?.user?.email || "A")
+                .charAt(0)
+                .toUpperCase()}
+            </span>
+            <span className="studio-account-name">{name}</span>
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
+          {accountOpen && (
+            <div
+              id="studio-account-dropdown"
+              className="studio-account-dropdown"
+            >
+              <p>{name}</p>
+              <span>{session?.user?.email || "Studio account"}</span>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true);
+                  setLogoutError("");
+                  try {
+                    await signOutOnCurrentOrigin();
+                  } catch {
+                    setSigningOut(false);
+                    setLogoutError("Could not sign out. Please try again.");
+                  }
+                }}
+              >
+                <LogOut size={16} />
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+              {logoutError && (
+                <p role="alert" className="mt-2 text-xs text-red-300">
+                  {logoutError}
+                </p>
+              )}
+            </div>
+          )}
         </div>
-      </div>
-      <nav className="flex gap-6 overflow-x-auto px-5 pb-3 md:hidden" aria-label="Admin navigation mobile">
-        {items.map(({ label, href }) => {
-          const active = href === "/admin" ? router.pathname === href : router.pathname.startsWith(href);
-          return <Link key={href} href={href} className={`shrink-0 whitespace-nowrap text-xs font-semibold ${active ? "text-[#e9c6f4]" : "text-neutral-400"}`}>{label}</Link>;
-        })}
-      </nav>
-    </header>
+        <nav className="studio-mobile-tools" aria-label="Workspace tools">
+          {items.slice(4).map(({ label, href }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active(href) ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      <aside className="admin-nav studio-rail">
+        <nav aria-label="Workspace navigation">
+          {items.map(({ label, href, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              title={label}
+              aria-label={label}
+              aria-current={active(href) ? "page" : undefined}
+              className={active(href) ? "is-active" : undefined}
+            >
+              <Icon size={19} strokeWidth={1.65} />
+            </Link>
+          ))}
+        </nav>
+      </aside>
+    </>
   );
 }

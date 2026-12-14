@@ -170,6 +170,8 @@ model Episode {
   title    String
   videoUrl String
   duration String
+  // Explicit publication time for the abandonment grace period. Legacy episodes may be null.
+  publishedAt DateTime?
 
   seasonId      String          @db.ObjectId
   season        Season          @relation(fields: [seasonId], references: [id], onDelete: Cascade)
@@ -210,6 +212,27 @@ model WatchProgress {
 
   @@unique([profileId, movieId])
   @@unique([userId, movieId])
+}
+
+// Durable audience measurements; removing a resume card never removes analytics.
+model WatchEngagement {
+  id             String   @id @map("_id")
+  profileId      String?  @db.ObjectId
+  userId         String?  @db.ObjectId
+  contentType    String
+  movieId        String?  @db.ObjectId
+  episodeId      String?  @db.ObjectId
+  seriesId       String?  @db.ObjectId
+  watchedSeconds Float    @default(0)
+  maxPercentage  Float    @default(0)
+  duration       Float    @default(0)
+  completedAt    DateTime?
+  lastPlaybackAt DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([movieId, lastPlaybackAt])
+  @@index([seriesId, lastPlaybackAt])
 }
 
 // Shared by the viewer and admin; secrets are encrypted before persistence.

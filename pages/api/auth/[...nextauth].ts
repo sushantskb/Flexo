@@ -1,3 +1,4 @@
+import { sameOriginAuthRedirect } from "@/lib/authRedirect";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcrypt";
@@ -45,7 +46,7 @@ export const authOptions: NextAuthOptions = {
         }
         const isCorrectPassword = await compare(
           credentials.password,
-          user.hashedPassword
+          user.hashedPassword,
         );
         if (!isCorrectPassword) {
           throw new Error("Incorrect password");
@@ -75,6 +76,7 @@ export const authOptions: NextAuthOptions = {
   },
   secret: process.env.NEXTAUTH_SECRET,
   callbacks: {
+    redirect: sameOriginAuthRedirect,
     async signIn({ user }) {
       if (!user?.email) return false;
       const dbUser = await prismadb.user.findUnique({

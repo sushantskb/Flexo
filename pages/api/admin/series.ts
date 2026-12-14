@@ -53,6 +53,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                 title: episode.title,
                 videoUrl: episode.videoId ? await signHlsUrl(episode.videoId) : "",
                 duration: episode.duration,
+                publishedAt: new Date(),
               }))),
             },
           }))),
