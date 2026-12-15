@@ -53,3 +53,7 @@ Use the matching origin for any `NEXTAUTH_URL_INTERNAL` override as well. Provid
 Both logout controls await NextAuth session termination with automatic redirects disabled, then navigate to `/auth` on the browser's current origin. The viewer clears its selected profile only after sign-out succeeds. Failed sign-out retains the current page/selection and offers a retry. Server redirect callbacks accept only URLs on the configured origin and reject stale aliases, external hosts, credentials in URLs, and unsafe schemes. An invalid callback falls back to the current app's `/auth` page.
 
 The viewer config-sync script keeps its local auth URL independent of the admin's port. Put local viewer overrides in `.env.app.local`; `.env` is generated. Authentication secrets remain private and are not part of the report or client code. Regression tests are in `tests/authRedirect.test.cjs`.
+
+## Docker and Render
+
+Build this viewer from the shared parent directory with `Flexo-app/Dockerfile`. The Docker build copies the canonical sibling admin schema and skips local env-file synchronization. Runtime credentials are supplied by Render. See the sibling [Render deployment guide](../Flexo-admin/docs/RENDER_DEPLOYMENT.md) for the two-service setup using one private Docker Hub repository and separate image tags.

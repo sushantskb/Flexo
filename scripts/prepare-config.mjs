@@ -11,7 +11,11 @@ const appSchema = join(appDir, "prisma/schema.prisma");
 // A local admin checkout includes uncommitted schema edits. In a standalone
 // main-branch build, fetch the canonical schema from the admin branch.
 let schema;
-if (existsSync(adminSchema)) {
+if (process.env.FLEXO_SCHEMA_FILE) {
+  const explicitSchema = resolve(process.env.FLEXO_SCHEMA_FILE);
+  if (!existsSync(explicitSchema)) throw new Error("The configured canonical Prisma schema is missing.");
+  schema = readFileSync(explicitSchema, "utf8");
+} else if (existsSync(adminSchema)) {
   schema = readFileSync(adminSchema, "utf8");
 } else if (!existsSync(join(appDir, ".git")) && existsSync(appSchema)) {
   // Vercel CLI uploads the locally generated schema but not the sibling
@@ -34,6 +38,11 @@ if (existsSync(adminSchema)) {
 mkdirSync(dirname(appSchema), { recursive: true });
 if (!existsSync(appSchema) || readFileSync(appSchema, "utf8") !== schema) {
   writeFileSync(appSchema, schema);
+}
+
+if (process.env.FLEXO_SKIP_ENV_SYNC === "1") {
+  console.log("Prisma schema prepared. Environment supplied at runtime; local env sync skipped.");
+  process.exit(0);
 }
 
 const adminEnv = join(adminDir, ".env");

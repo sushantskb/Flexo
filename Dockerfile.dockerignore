@@ -1,0 +1,25 @@
+# Allowlist only the selected checkout and the canonical schema.
+**
+!Flexo-app/
+!Flexo-app/**
+!Flexo-admin/
+!Flexo-admin/prisma/
+!Flexo-admin/prisma/schema.prisma
+# Never send credentials or host build artifacts to the Docker daemon.
+**/.env
+**/.env.*
+**/.git
+**/.git/**
+**/.vercel
+**/.vercel/**
+**/node_modules
+**/node_modules/**
+**/.next
+**/.next/**
+**/coverage
+**/coverage/**
+**/*.pem
+**/*.key
+**/*.log
+**/*.tsbuildinfo
+**/.DS_Store
