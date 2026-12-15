@@ -1,0 +1,65 @@
+# Replace YOUR_DOCKERHUB_USERNAME and configure the named registry credential
+# in Render before using this Blueprint. Both images are in ONE private repo.
+services:
+  - type: web
+    name: flixo-admin
+    runtime: image
+    plan: free
+    image:
+      url: docker.io/YOUR_DOCKERHUB_USERNAME/flixo:admin-latest
+      creds:
+        fromRegistryCreds:
+          name: flixo-dockerhub
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEXTAUTH_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: NEXTAUTH_SECRET
+        sync: false
+      - key: NEXTAUTH_JWT_SECRET
+        sync: false
+      - key: BUNNY_CONFIG_ENCRYPTION_KEY
+        sync: false
+      - key: BUNNY_LIBRARY_ID
+        sync: false
+      - key: BUNNY_API_KEY
+        sync: false
+      - key: BUNNY_HOSTNAME
+        sync: false
+      - key: BUNNY_CDN_TOKEN_KEY
+        sync: false
+      - key: VIDEO_UPLOAD_TRANSPORT
+        value: browser
+      - key: CRON_SECRET
+        sync: false
+  - type: web
+    name: flixo-app
+    runtime: image
+    plan: free
+    image:
+      url: docker.io/YOUR_DOCKERHUB_USERNAME/flixo:app-latest
+      creds:
+        fromRegistryCreds:
+          name: flixo-dockerhub
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEXTAUTH_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: NEXTAUTH_SECRET
+        sync: false
+      - key: NEXTAUTH_JWT_SECRET
+        sync: false
+      - key: BUNNY_CONFIG_ENCRYPTION_KEY
+        sync: false
+      - key: BUNNY_LIBRARY_ID
+        sync: false
+      - key: BUNNY_API_KEY
+        sync: false
+      - key: BUNNY_HOSTNAME
+        sync: false
+      - key: BUNNY_CDN_TOKEN_KEY
+        sync: false

@@ -54,3 +54,22 @@ test('transient connection failures retry even when browser offline detection wo
   assert.equal(options.onShouldRetry({ originalResponse: { getStatus: () => 429 } }, 1, options), true);
   assert.equal(options.onShouldRetry({ originalResponse: { getStatus: () => 401 } }, 0, options), false);
 });
+
+test('browser transport sends video bytes directly to the video server with scoped credentials', () => {
+  const options = load().bunnyUploadOptions({name:'movie.mp4',type:'video/mp4'}, {...credentials,transport:'browser'});
+  assert.equal(options.endpoint,'https://video.bunnycdn.com/tusupload');
+  assert.equal(options.headers.AuthorizationSignature,credentials.signature);
+  assert.equal(options.headers.VideoId,credentials.videoId);
+  assert.equal(options.headers.LibraryId,credentials.libraryId);
+  assert.equal(options.headers.AuthorizationExpire,String(credentials.expires));
+});
+test('browser transport checkpoints the returned upload resource and resumes it without relaying video bytes', async () => {
+  const calls=[];
+  const helper=load(async (url, init)=>{calls.push({url,body:JSON.parse(init.body)});return {ok:true};});
+  const uploadUrl='https://video.bunnycdn.com/tusupload/abcdef123456';
+  const options=helper.bunnyUploadOptions({name:'movie.mp4',type:'video/mp4'},{...credentials,transport:'browser',uploadUrl});
+  assert.equal(options.uploadUrl,uploadUrl);
+  await options.onAfterResponse({getMethod:()=> 'POST'},{getStatus:()=>201,getHeader:()=>uploadUrl});
+  assert.equal(calls[0].url,'/api/admin/upload-session');assert.equal(calls[0].body.uploadUrl,uploadUrl);
+  await assert.rejects(options.onAfterResponse({getMethod:()=> 'POST'},{getStatus:()=>201,getHeader:()=> 'https://example.com/private'}),/invalid upload session/);
+});

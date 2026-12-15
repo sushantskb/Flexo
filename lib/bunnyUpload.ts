@@ -2,6 +2,7 @@ import type { UploadOptions } from "tus-js-client";
 
 export interface UploadCredentials {
   videoId: string;
+  transport?: "browser" | "relay";
   libraryId: string;
   expires: number;
   signature: string;
@@ -65,9 +66,26 @@ export function bunnyUploadOptions(
       } as Record<string, string>
     )[extension || ""] ||
     "application/octet-stream";
-  const endpoint = `/api/admin/tus/${credentials.videoId}`;
+  const browserDirect = credentials.transport === "browser";
+  const endpoint = browserDirect ? "https://video.bunnycdn.com/tusupload" : `/api/admin/tus/${credentials.videoId}`;
   return {
     endpoint,
+    ...(browserDirect ? {
+      headers: {
+        AuthorizationSignature: credentials.signature,
+        AuthorizationExpire: String(credentials.expires),
+        VideoId: credentials.videoId,
+        LibraryId: credentials.libraryId,
+      },
+      onAfterResponse: async (request, response) => {
+        if (request.getMethod() === "POST" && response.getStatus() === 201) {
+          const location = response.getHeader("Location");
+          const uploadUrl = location ? new URL(location, endpoint).href : "";
+          if (!/^https:\/\/video\.bunnycdn\.com\/tusupload\/[a-f\d-]+$/i.test(uploadUrl)) throw new Error("The video server returned an invalid upload session.");
+          await saveUploadSession(credentials.videoId, { uploadUrl });
+        }
+      },
+    } : {}),
     chunkSize: 2 * 1024 * 1024,
     retryDelays: [
       0, 1000, 3000, 5000, 10000, 20000, 30000, 60000, 120000, 120000,
@@ -86,7 +104,7 @@ export function bunnyUploadOptions(
     },
     metadata: { filetype, title: file.name },
     storeFingerprintForResuming: false,
-    ...(credentials.uploadUrl ? { uploadUrl: endpoint } : {}),
+    ...(credentials.uploadUrl ? { uploadUrl: browserDirect ? credentials.uploadUrl : endpoint } : {}),
   };
 }
 

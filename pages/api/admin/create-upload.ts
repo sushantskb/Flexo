@@ -80,6 +80,7 @@ async function handler(
         }
         return res.json({
             videoId,
+            transport: process.env.VIDEO_UPLOAD_TRANSPORT === "browser" ? "browser" : "relay",
             uploadUrl,
             uploadedBytes,
             completed: previous?.completed || false,

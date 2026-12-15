@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const owner = '111111111111111111111111';
 const videoId = '11111111-1111-1111-1111-111111111111';
 const uploadUrl = 'https://video.bunnycdn.com/tusupload/abcdef123456';
-function setup() {
+function setup(environment = {}) {
   const state = { remoteStatus: 200, deletions: 0, session: { id: videoId, ownerId: owner, scope: 'series:new', libraryId: '1', fingerprint: crypto.createHash('sha256').update(JSON.stringify(['episode.mkv', 100000, 123])).digest('hex'), uploadUrl, completed: true }, creations: 0 };
   const db = { adminUpload: {
     findFirst: async ({ where }) => state.session && state.session.ownerId === where.ownerId && (!where.fingerprint || state.session.fingerprint === where.fingerprint) && (!where.libraryId || state.session.libraryId === where.libraryId) ? state.session : null,
@@ -26,7 +26,7 @@ function setup() {
       if (id === '@/lib/withBunnyMigrationGuard') return { withBunnyMigrationGuard: (handler) => handler };
       if (id === 'axios') return { default: { get: async () => ({status: state.remoteStatus}), post: async () => { state.creations++; return { data: { guid: 'new-video' } }; } } };
       throw Error(id);
-    }, Error, Date, console });
+    }, Error, Date, console, process: {env: environment} });
     return exports.default;
   }
   async function invoke(file, body, request = {}) {
@@ -70,4 +70,10 @@ test('temporary provider errors preserve the checkpoint instead of creating dupl
  const response=await invoke('pages/api/admin/create-upload.ts',{title:'episode.mkv',scope:'series:new',file:{name:'episode.mkv',size:100000,lastModified:123}});
  assert.equal(response.code,502);assert.equal(state.deletions,0);assert.equal(state.creations,0);assert.equal(state.session.id,videoId);
  }
+});
+
+test('browser upload transport is runtime configurable and exposes no full library key',async()=>{
+ const {invoke}=setup({VIDEO_UPLOAD_TRANSPORT:'browser'});
+ const response=await invoke('pages/api/admin/create-upload.ts',{title:'episode.mkv',scope:'series:new',file:{name:'episode.mkv',size:100000,lastModified:123}});
+ assert.equal(response.code,200);assert.equal(response.body.transport,'browser');assert.equal(response.body.apiKey,undefined);
 });

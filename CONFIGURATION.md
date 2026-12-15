@@ -194,3 +194,7 @@ Credits, release facts, language information, and extras are collapsed until ope
 ### Temporary video upload staging
 
 See [VIDEO_UPLOADS.md](docs/VIDEO_UPLOADS.md) for B2 setup, the 10 GB routing rule, independent drafts, upload states, recovery, and scheduled cleanup. Upload settings are server-only in the admin application.
+
+## Docker and Render
+
+See [RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md) for tested Linux image builds, one private Docker Hub repository with admin/app tags, Render setup, runtime secrets, and upload-bandwidth configuration. Build and push helpers are in `scripts/`; pushing is a separate explicit command.
