@@ -47,7 +47,7 @@ const ContinueWatchingRow: React.FC<ContinueWatchingRowProps> = ({ data, onRemov
     if (item.contentType === "movie" && item.movieId) {
       router.push(`/watch/${item.movieId}`);
     } else if (item.contentType === "episode" && item.seriesId) {
-      router.push(`/series/${item.seriesId}`);
+      router.push(`/series/${item.seriesId}?episodeId=${item.episodeId}`);
     }
   };
 

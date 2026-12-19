@@ -146,7 +146,7 @@ test('POST passes pre-write legacy seed and canonical episode context, awaiting 
   assert.equal(input.seed.watchedSeconds, 125);
   assert.equal(r.previous.watchedSeconds, 135);
   assert.equal(input.seriesId, seriesId);
-  assert.equal(r.calls[1][1].data.seasonId, movieId);
+  assert.equal(r.calls[1][1].update.seasonId, movieId);
 });
 test('rejects invalid content, invalid deltas, absent assets and unauthenticated requests', async () => {
   for (const body of [{ contentType: 'other' }, { episodeId }, { movieId: null }, { watchedSecondsDelta: 31 }, { duration: 0 }]) {

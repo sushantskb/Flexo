@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { NextApiRequest, NextApiResponse } from "next";
 import prismadb from "@/lib/prismadb";
 import serverAuth from "@/lib/serverAuth";
@@ -16,12 +17,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (profileId && !await prismadb.profiles.findFirst({ where: { id: profileId, userId: currentUser.id } })) {
       return res.status(404).json({ error: "Profile not found" });
     }
-    const viewer = profileId ? { profileId } : { userId: currentUser.id };
+    const viewer = profileId ? { profileId } : { userId: currentUser.id, profileId: null };
 
     if (req.method === "GET") {
+      const seriesId = req.query.seriesId;
+      if (seriesId !== undefined && !objectId(seriesId)) return res.status(400).json({ error: "Invalid seriesId" });
       const progress = await prismadb.watchProgress.findMany({
-        where: { ...viewer, ...(req.query.all === "true" ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }) },
-        orderBy: { updatedAt: "desc" }, take: 20,
+        where: { ...viewer, ...(seriesId ? { seriesId } : {}), ...(req.query.all === "true" ? {} : { percentage: { lt: 99.5 }, currentTime: { gt: 5 } }) },
+        orderBy: { updatedAt: "desc" }, ...(req.query.all === "true" && seriesId ? {} : { take: 20 }),
       });
       return res.status(200).json(progress);
     }
@@ -66,16 +69,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         };
         const update = { ...baseData, watchedSeconds: { increment: delta } };
         const create = { ...baseData, profileId: profileId || null, userId: profileId ? null : currentUser.id, watchedSeconds: delta };
-        if (movieId) {
-          await tx.watchProgress.upsert({
-            where: profileId ? { profileId_movieId: { profileId, movieId } } : { userId_movieId: { userId: currentUser.id, movieId } },
-            update, create,
-          });
-        } else if (previous) {
-          await tx.watchProgress.update({ where: { id: previous.id }, data: update });
-        } else {
-          await tx.watchProgress.create({ data: create });
-        }
+        // Use a stable ObjectId for new records; retain legacy record IDs.
+        const id = previous?.id || createHash("sha256").update(JSON.stringify([
+          profileId ? "profile" : "user", profileId || currentUser.id,
+          contentType, movieId || episodeId,
+        ])).digest("hex").slice(0, 24);
+        await tx.watchProgress.upsert({ where: { id }, update, create: { ...create, id } });
         await recordWatchEngagement(playback, tx);
         return { saved: true, percentage };
       });

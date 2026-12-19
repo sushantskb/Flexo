@@ -163,29 +163,6 @@ export default function SeriesPage() {
   const [nextEpData, setNextEpData] = useState<PlayTarget | null>(null);
   const [showNextEp, setShowNextEp] = useState(false);
 
-  // ── Reset a watched episode's progress to 0 ───────────────────────────────
-  const resetEpisodeProgress = useCallback(async (episodeId: string) => {
-    if (!episodeId) return;
-    try {
-      await axios.post("/api/watch-progress", {
-        profileId: profile?.id || null,
-        contentType: "episode",
-        episodeId,
-        seriesId,
-        title: data?.title || "",
-        thumbnailUrl: data?.thumbnailUrl || "",
-        episodeLabel: "",
-        currentTime: 0,
-        duration: 1,
-      });
-      setSavedTimes((prev) => {
-        const next = { ...prev };
-        delete next[episodeId];
-        return next;
-      });
-    } catch {}
-  }, [profile?.id, seriesId, data?.title, data?.thumbnailUrl]);
-
   // ── Fetch saved progress ──────────────────────────────────────────────────
   useEffect(() => {
     setSavedTimes({});
@@ -196,8 +173,8 @@ export default function SeriesPage() {
     const controller = new AbortController();
     const profileId = profile?.id;
     const url = profileId
-      ? `/api/watch-progress?profileId=${profileId}&all=true`
-      : `/api/watch-progress?all=true`;
+      ? `/api/watch-progress?profileId=${profileId}&all=true&seriesId=${seriesId}`
+      : `/api/watch-progress?all=true&seriesId=${seriesId}`;
     fetch(url, { signal: controller.signal })
       .then((r) => r.json())
       .then((items: any[]) => {
@@ -280,7 +257,7 @@ export default function SeriesPage() {
     if (!playerRef.current || !playing || !data || clip) return;
     const currentTime = playerRef.current.currentTime;
     const duration = playerRef.current.duration;
-    if (currentTime < 3 || !duration) return;
+    if (currentTime < 3 || !Number.isFinite(duration) || duration <= 0) return;
     const watchedSecondsDelta = watchTime.takePending();
     try {
       const percentage = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -299,7 +276,7 @@ export default function SeriesPage() {
       });
       setSavedTimes((prev) => ({ ...prev, [playing.episodeId]: { currentTime, percentage, updatedAt: new Date().toISOString() } }));
     } catch { watchTime.restorePending(watchedSecondsDelta); }
-  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip]);
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip, router.events]);
 
   // Periodic auto-save progress
   useEffect(() => {
@@ -316,7 +293,7 @@ export default function SeriesPage() {
       if (!playerRef.current || !playing || !data || clip) return;
       const currentTime = playerRef.current.currentTime;
       const duration = playerRef.current.duration;
-      if (currentTime < 3 || !duration) return;
+      if (currentTime < 3 || !Number.isFinite(duration) || duration <= 0) return;
       const watchedSecondsDelta = watchTime.takePending();
 
       const body = {
@@ -353,14 +330,16 @@ export default function SeriesPage() {
       triggerSave();
     };
 
-    window.addEventListener("visibilitychange", handleVisibilityChange);
+    router.events.on("routeChangeStart", triggerSave);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pagehide", handlePageHide);
 
     return () => {
-      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      router.events.off("routeChangeStart", triggerSave);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip]);
+  }, [playing, data, profile?.id, seriesId, watchTime.takePending, watchTime.restorePending, clip, router.events]);
 
   // Seek to saved position on canplay
   const handleCanPlay = useCallback(() => {
@@ -399,9 +378,6 @@ export default function SeriesPage() {
   const handlePlayNextNow = async () => {
     if (!nextEpData) return;
     await saveProgress();
-    if (playing?.episodeId) {
-      resetEpisodeProgress(playing.episodeId);
-    }
     setShowNextEp(false);
     setPlaying(nextEpData);
   };
@@ -415,7 +391,6 @@ export default function SeriesPage() {
   const handleEnded = useCallback(async () => {
     await saveProgress();
     if (nextEpData) {
-      if (playing?.episodeId) resetEpisodeProgress(playing.episodeId);
       setPlaying(nextEpData);
     } else {
       exitPlayer();
@@ -480,6 +455,7 @@ export default function SeriesPage() {
             className="h-full w-full font-sans"
             onCanPlay={clip ? undefined : handleCanPlay}
             onTimeUpdate={clip ? undefined : handleTimeUpdate}
+            onPause={clip ? undefined : () => { void saveProgress(); }}
             onSeeked={watchTime.resetPosition}
             onEnded={clip ? () => setClip(null) : handleEnded}
           >
