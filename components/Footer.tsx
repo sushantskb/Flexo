@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Globe, ChevronDown } from "lucide-react";
 
 const LINKS = [
-  { label: "About", href: "/" },
+  { label: "About", href: "/about" },
   { label: "Careers", href: "/" },
   { label: "Help Center", href: "/" },
   { label: "Privacy", href: "/" },
