@@ -343,3 +343,15 @@ model PublishNotification {
   sentAt DateTime?
   leaseUntil DateTime @default(now())
 }
+
+model EmailPublishLink {
+  id String @id @map("_id")
+  ownerId String @db.ObjectId
+  draftId String
+  generation String
+  revision Int
+  expiresAt DateTime
+  usedAt DateTime?
+  attempts Int @default(0)
+  leaseUntil DateTime @default(now())
+}

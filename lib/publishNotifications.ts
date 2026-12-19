@@ -1,3 +1,4 @@
+import { createEmailPublishLink } from '@/lib/emailPublishLink';
 import { createHash } from 'crypto';
 import prismadb from '@/lib/prismadb';
 import { getBunnyConfig } from '@/lib/bunnyConfig';
@@ -22,7 +23,7 @@ export async function notifyPublishReady(ownerId?:string, scope?:string) {
  const config=await getBunnyConfig();let sent=0;
  for(const draft of drafts){
   const kind=draft.scope.startsWith('movie:')?'movie':draft.scope.startsWith('series:')?'series':null;
-  if(!kind || draft.scope.endsWith(':bulk'))continue;
+  if(!kind || !/^\w+:new(?::[a-f\d-]{36})?$/.test(draft.scope))continue;
   const ready=publishReadiness(draft.data,kind);if(!ready)continue;
   const id=createHash('sha256').update(JSON.stringify([draft.ownerId,draft.scope,draft.generation,ready.ids])).digest('hex');
   const record=await prismadb.publishNotification.findUnique({where:{id}});if(record?.sentAt || (record && record.leaseUntil>new Date()))continue;
@@ -41,9 +42,11 @@ export async function notifyPublishReady(ownerId?:string, scope?:string) {
   if(!claimed.count)continue;
   try{
    const base=process.env.NEXTAUTH_URL || '';
+   const publishLink = await createEmailPublishLink(draft);
+   const escape = (value:string) => value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
    const draftId=draft.scope.split(':')[2];
    const link=`${base}/admin/add-${kind==='movie'?'movies':'series'}${draftId?`?draft=${encodeURIComponent(draftId)}`:''}`;
-   const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':process.env.BREVO_API_KEY!,'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({sender:{email:process.env.BREVO_SENDER_EMAIL,name:process.env.BREVO_SENDER_NAME || 'Flixo Studio'},to:[{email:'sushantsrk2001@gmail.com'}],subject:`Ready to publish: ${ready.title}`,textContent:`${ready.title} has finished video processing and its required draft fields are filled.\n\nReview and publish: ${link}\n\nThe title remains private until you publish it.`,headers:{idempotencyKey:id}}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':process.env.BREVO_API_KEY!,'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({sender:{email:process.env.BREVO_SENDER_EMAIL,name:process.env.BREVO_SENDER_NAME || 'Flixo Studio'},to:[{email:'sushantsrk2001@gmail.com'}],subject:`Ready to publish: ${ready.title}`,htmlContent:`<h1>${escape(ready.title)} is ready to publish</h1><p>Video processing is complete. This link publishes only this draft after you enter your existing admin password.</p><p><a href="${escape(publishLink)}" style="display:inline-block;padding:14px 24px;background:#a831bd;color:white;border-radius:8px;text-decoration:none">Publish this ${kind}</a></p><p>Link expires in 24 hours and works once. Changing the draft invalidates it.</p><p><a href="${escape(link)}">Review in admin</a></p>`,headers:{idempotencyKey:id}}),signal:AbortSignal.timeout(15000)});
    if(!response.ok)throw new Error(`Email service returned HTTP ${response.status}`);
    await prismadb.publishNotification.update({where:{id},data:{sentAt:new Date()}});sent++;
   }catch(error){await prismadb.publishNotification.update({where:{id},data:{leaseUntil:new Date(0)}});throw error;}
