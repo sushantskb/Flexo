@@ -624,3 +624,29 @@ body {
     transform: translateX(116%);
   }
 }
+
+/* Movie editing workspace */
+.movie-edit-page { padding-bottom: 110px; }
+.movie-edit-overview { display: flex; align-items: center; gap: 24px; padding: 20px; border: 1px solid #ffffff12; border-radius: 22px; margin: 20px 0; }
+.movie-edit-artwork { width: 190px; aspect-ratio: 16/9; overflow: hidden; border-radius: 12px; background: #ffffff08; flex-shrink: 0; }
+.movie-edit-artwork img { width: 100%; height: 100%; object-fit: cover; }
+.movie-edit-eyebrow { font-size: 10px; letter-spacing: .18em; color: #d6a7d9; }
+.movie-edit-overview h2 { font-size: 26px; font-weight: 600; margin: 4px 0; }
+.movie-edit-overview p { font-size: 13px; color: #aaa5b1; }
+.movie-edit-overview .movie-edit-caption { margin-top: 10px; font-size: 12px; }
+.movie-edit-navigation { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 20px; }
+.movie-edit-navigation a { white-space: nowrap; font-size: 12px; border: 1px solid #ffffff18; border-radius: 999px; padding: 9px 15px; color: #c9c3d1; }
+.movie-edit-navigation a:hover { background: #c050b522; color: white; }
+.movie-edit-shell section, #movie-media { scroll-margin-top: 110px; }
+.cast-editor-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.cast-editor-card { min-width: 0; }
+.cast-editor-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cast-editor-person img, .cast-editor-initial { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; background: #be52bf22; flex-shrink: 0; }
+.cast-editor-initial { display: grid; place-items: center; color: #e1ace1; }
+.cast-editor-person strong { display: block; font-size: 13px; font-weight: 500; }
+.cast-editor-person small { display: block; font-size: 11px; color: #9a94a4; }
+.movie-edit-save { position: sticky; bottom: 16px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px; border-radius: 16px; border: 1px solid #ffffff20; background: #201a27f5; backdrop-filter: blur(20px); box-shadow: 0 12px 45px #0008; }
+.movie-edit-save strong, .movie-edit-save small { display: block; }
+.movie-edit-save strong { font-size: 13px; }
+.movie-edit-save small { font-size: 11px; color: #aaa3b3; margin-top: 4px; }
+@media(max-width: 767px) { .cast-editor-grid { grid-template-columns: 1fr; } .movie-edit-overview { gap: 14px; } .movie-edit-artwork { width: 100px; } .movie-edit-overview h2 { font-size: 19px; } .movie-edit-caption { display: none; } .movie-edit-save small { display: none; } }

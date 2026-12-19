@@ -12,7 +12,6 @@ import React, {
 } from "react";
 import {
   createVideoTransfer,
-  stagingRequest,
   type VideoTransfer,
 } from "@/lib/videoTransfer";
 
@@ -154,9 +153,6 @@ export default function BulkUploadTab({
   });
   const [metadataText, setMetadataText] = useState<string>("");
   const [files, setFiles] = useState<BulkFileState[]>([]);
-  const [uploadMethod, setUploadMethod] = useState<"direct" | "background">(
-    "direct",
-  );
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{
@@ -213,11 +209,11 @@ export default function BulkUploadTab({
           status:
             file.status === "done"
               ? "done"
-              : file.jobId && file.safeToClose
+              : file.videoId && file.safeToClose
                 ? "idle"
                 : "error",
           errorMsg:
-            file.status === "done" || (file.jobId && file.safeToClose)
+            file.status === "done" || (file.videoId && file.safeToClose)
               ? undefined
               : "Select this original file again to resume the saved server upload session.",
         })),
@@ -243,7 +239,7 @@ export default function BulkUploadTab({
   // Upload worker
   const startUpload = async (fileState: BulkFileState) => {
     if (
-      (!fileState.file && !fileState.jobId) ||
+      (!fileState.file && !(fileState.videoId && fileState.safeToClose)) ||
       fileState.status === "uploading" ||
       fileState.status === "done"
     )
@@ -256,13 +252,12 @@ export default function BulkUploadTab({
       file: fileState.file || undefined,
       scope: draftScope,
       slot: `bulk:${fileState.id}`,
-      method: uploadMethod,
-      jobId: fileState.jobId,
+      videoId: fileState.safeToClose ? fileState.videoId : undefined,
       onUpdate: (state) =>
         updateFileState(fileState.id, {
-          status: "uploading",
+          status: state.state === "failed" ? "error" : state.safeToClose ? "done" : "uploading",
+          videoId: state.videoId || "",
           progress: Math.round(state.progress),
-          jobId: state.id,
           transferStage: state.message,
           transferState: state.state,
           safeToClose: state.safeToClose,
@@ -272,8 +267,8 @@ export default function BulkUploadTab({
         updateFileState(fileState.id, {
           videoId,
           status: "done",
-          progress: 100,
-          transferStage: "Video ready",
+          progress: 0,
+          transferStage: "Upload saved. Processing continues on the video server.",
           safeToClose: true,
         }),
       onError: (message) =>
@@ -326,15 +321,14 @@ export default function BulkUploadTab({
       if (fileState?.uploadInstance) {
         void fileState.uploadInstance.abort().catch(() => {});
       }
-      if (fileState?.jobId && fileState.status !== "done")
-        void stagingRequest("cancel", { id: fileState.jobId }).catch(() => {});
+
       return prev.filter((f) => f.id !== id);
     });
   };
 
   const retryUpload = (id: string) => {
     const file = filesRef.current.find((entry) => entry.id === id);
-    if (!file?.file && !(file?.jobId && file.safeToClose)) {
+    if (!file?.file && !(file?.videoId && file.safeToClose)) {
       fileInputRef.current?.click();
       return;
     }
@@ -495,28 +489,6 @@ export default function BulkUploadTab({
           void draft.flush().catch(() => {});
         }}
       />
-      <label className="block rounded-xl border border-white/10 p-4 text-sm">
-        Upload method
-        <select
-          aria-label="Bulk upload method"
-          value={uploadMethod}
-          onChange={(event) =>
-            setUploadMethod(event.target.value as "direct" | "background")
-          }
-          className="glass-inset mt-2 w-full rounded-lg p-3"
-        >
-          <option value="direct">
-            Direct upload — recommended; keep this tab open
-          </option>
-          <option value="background">
-            Background transfer — experimental; uses temporary storage
-          </option>
-        </select>
-        <span className="mt-2 block text-xs text-neutral-400">
-          Applies to new uploads. Saved background jobs resume their original
-          method.
-        </span>
-      </label>
       {/* Target Season Selection */}
       <div className="admin-panel glass-surface border border-white/10 rounded-xl p-5">
         <label className="text-xs font-medium   text-[#a1a1a6] mb-2 block">
@@ -664,7 +636,7 @@ E03 Girl of Steel 24m`}
 
                       {/* Action buttons */}
                       {isUploading &&
-                        ["uploading_temp", "uploading_main"].includes(
+                        ["uploading_main"].includes(
                           fileState.transferState || "",
                         ) && (
                           <button
@@ -714,7 +686,7 @@ E03 Girl of Steel 24m`}
                         Queued · uploads run two at a time
                       </span>
                     )}
-                    {isUploading && (
+                    {(isUploading || fileState.status === "done") && (
                       <p role="status" className="text-xs text-neutral-300">
                         {fileState.transferStage || "Preparing upload…"}
                         {fileState.safeToClose
@@ -728,16 +700,16 @@ E03 Girl of Steel 24m`}
                       </p>
                     )}
                     {/* Progress Bar */}
-                    {isUploading && (
+                    {(isUploading || fileState.status === "done") && (
                       <div className="flex items-center gap-2">
                         <div className="flex-1 bg-zinc-800 rounded-full h-1 overflow-hidden">
                           <div
-                            className="bg-[#d571a8] h-full rounded-full transition-colors duration-300"
+                            className={`bg-[#d571a8] h-full rounded-full ${fileState.safeToClose && fileState.progress === 0 ? "upload-progress-indeterminate" : "transition-[width]"}`}
                             style={{
                               width:
                                 fileState.safeToClose &&
                                 fileState.progress === 0
-                                  ? "100%"
+                                  ? "30%"
                                   : `${fileState.progress}%`,
                             }}
                           />
@@ -751,7 +723,7 @@ E03 Girl of Steel 24m`}
                     )}
                     {fileState.status === "done" && (
                       <span className="text-[#46d369] font-medium text-xs   flex items-center gap-1 mt-0.5">
-                        <CheckCircle2 size={10} /> Upload Complete
+                        <CheckCircle2 size={10} /> {fileState.transferState === "ready" ? "Video ready" : "Upload saved"}
                       </span>
                     )}
                     {fileState.status === "error" && fileState.progress > 0 && (

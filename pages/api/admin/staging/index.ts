@@ -60,8 +60,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
     const { action } = req.body || {};
     if (action === "maintain") return res.json(await maintainStagedUploads(3));
-    if (action === "start")
-      return res.json(await startStaging(currentUser.id, req.body));
+    if (["start", "part", "complete", "retry"].includes(action))
+      return res.status(410).json({ message: "Secondary-storage uploads have been removed. Select the original file to upload directly to the video server." });
     const job = await ownedStagingJob(currentUser.id, req.body.id);
     if (action === "switch-direct")
       return res.json(await switchStagedToDirect(job, req.body.file));

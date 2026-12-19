@@ -46,15 +46,12 @@ async function handler(
           const videoResponse = await axios.post(`https://video.bunnycdn.com/library/${libraryId}/videos`, { title }, { headers: { AccessKey: apiKey, "Content-Type": "application/json" } });
           videoId = videoResponse.data.guid;
           if (typeof videoId !== "string") throw new Error("Bunny did not return a video ID.");
-          await prismadb.adminUpload.create({ data: { id: videoId, ownerId: currentUser.id, scope, fingerprint, libraryId } });
+          await prismadb.adminUpload.create({ data: { id: videoId, ownerId: currentUser.id, scope, fingerprint, libraryId, slot: typeof req.body.slot === "string" ? req.body.slot : null, name: title } });
         }
 
-        // A new direct upload replaces this slot's prior completed background
-        // result. Keep its video, but stop restoring it over the newer draft ID.
-        const slot = req.body.slot;
-        if (typeof slot === "string" && slot.length > 0 && slot.length <= 160) {
-          await prismadb.stagedUpload.updateMany({ where: { ownerId: currentUser.id, scope, slot, state: "ready" }, data: { slot: `retired:${slot}` } });
-        }
+        if (previous) await prismadb.adminUpload.update({ where: { id: previous.id }, data: {
+          slot: typeof req.body.slot === "string" ? req.body.slot : null, name: title,
+        } });
 
         const expires = Math.floor(Date.now() / 1000) + 86400;
 

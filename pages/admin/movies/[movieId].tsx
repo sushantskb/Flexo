@@ -78,8 +78,8 @@ export default function EditMoviePage() {
   return (
     <UploadDraftScope.Provider value={`movie:${movieId}`}>
     <UploadDraftReady.Provider value={draft.ready}>
-    <div className="admin-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
-      <div className="max-w-4xl mx-auto">
+    <div className="admin-page movie-edit-page min-h-screen bg-[#141415] text-white px-4 py-8 sm:px-6 sm:py-10 font-sans">
+      <div className="movie-edit-shell max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-10 border-b border-white/10 pb-6">
           <button
@@ -98,8 +98,10 @@ export default function EditMoviePage() {
 
         <DraftStatus editing status={draft.status} error={draft.error} retry={() => { void draft.flush().catch(() => {}); }} />
         {/* Edit Form */}
+        <div className="movie-edit-overview glass-surface"><div className="movie-edit-artwork">{form.thumbnailUrl && <img src={form.thumbnailUrl} alt={`${form.title} backdrop`} />}</div><div><span className="movie-edit-eyebrow">MOVIE WORKSPACE</span><h2>{form.title || "Untitled movie"}</h2><p>{[form.genre, form.duration].filter(Boolean).join(" · ")}</p><p className="movie-edit-caption">Update the story, artwork and cast. Your edits save as a draft.</p></div></div>
+        <nav className="movie-edit-navigation" aria-label="Movie editor sections">{[["movie-details", "Story"], ["movie-media", "Video & backdrop"], ["release-details-heading", "Artwork & release"], ["credits-heading", "Cast & production"], ["playback-heading", "Languages"], ["extras-heading", "Bonus content"]].map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}</nav>
         <form onSubmit={handleSave} className="space-y-6"><fieldset disabled={!draft.ready || saving} className="space-y-6">
-          <section className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
+          <section id="movie-details" className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
           <div className="flex items-center gap-2 mb-2">
             <h2 className="admin-section-title">Movie details</h2>
           </div>
@@ -172,7 +174,7 @@ export default function EditMoviePage() {
           </div>
 
           {/* Uploaders */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-white/10">
+          <div id="movie-media" className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-white/10">
             {/* Video File */}
             <div className="space-y-2">
               <label className="text-xs font-medium   text-[#a1a1a6] block">Movie Video File</label>
@@ -220,7 +222,7 @@ export default function EditMoviePage() {
           <CatalogueMetadataFields kind="movie" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
 
           {/* Submit */}
-          <div className="admin-panel glass-surface rounded-2xl p-5 sm:p-6">
+          <div className="movie-edit-save glass-surface"><span><strong>Ready to update?</strong><small>Save changes to update the published movie.</small></span>
             <button
               type="submit"
               disabled={saving}

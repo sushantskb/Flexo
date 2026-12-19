@@ -292,16 +292,14 @@ export default function CatalogueMetadataFields({
               <Plus size={15} /> Add person
             </button>
           </div>
-          <div className="space-y-4">
+          <div className="cast-editor-grid">
             {value.cast.map((member, index) => (
               <div
                 key={index}
-                className="glass-inset rounded-xl border border-white/10 p-4"
+                className="cast-editor-card glass-inset rounded-xl border border-white/10 p-4"
               >
                 <div className="mb-4 flex items-center justify-between">
-                  <span className="text-sm text-[#a1a1a6]">
-                    Cast member {index + 1}
-                  </span>
+                  <span className="cast-editor-person">{member.imageUrl ? <img src={member.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = "none"; }} /> : <span className="cast-editor-initial">{member.name.trim().charAt(0) || String(index + 1)}</span>}<span><strong>{member.name || `Cast member ${index + 1}`}</strong><small>{member.character || "Character details"}</small></span></span>
                   <button
                     type="button"
                     aria-label={`Remove cast member ${index + 1}`}
