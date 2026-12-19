@@ -219,6 +219,7 @@ export default function CatalogueCreateLayout({
         </span>
       </header>
       <DraftWorkspaceActions kind={kind} ready={draft.ready} />
+      <div id="tmdb-import-top" className="mb-6" />
       <div className="create-draft">
         <CloudCheck size={17} />
         <DraftStatus

@@ -360,7 +360,9 @@ function MovieWorkspace({ draftScope }: { draftScope: string }) {
               </div>
               <span className="create-optional-tag">Optional</span>
             </div>
-            <CatalogueMetadataFields
+            <CatalogueMetadataFields onTextImport={(text) => setForm(previous => ({ ...previous,
+              ...Object.fromEntries(Object.entries(text).filter(([key, value]) => value && key in previous && !previous[key as keyof typeof previous]))
+            }))}
               kind="movie"
               value={form.metadata}
               update={(update) =>

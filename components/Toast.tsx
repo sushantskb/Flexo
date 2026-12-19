@@ -58,8 +58,11 @@ function ToastItem({
 
   return (
     <div
-      className="relative flex min-w-[280px] max-w-[400px] items-start gap-3 rounded-xl border border-white/15 glass-surface px-4 py-3.5 text-[#ededed] transition-[transform,opacity] duration-300"
+      role={toast.type === "error" ? "alert" : "status"}
+      className="relative flex min-w-[280px] max-w-[400px] items-start gap-3 rounded-xl border border-fuchsia-300/25 px-4 py-3.5 text-[#ededed] transition-[transform,opacity] duration-300"
       style={{
+        background: "linear-gradient(120deg, #54213e 0%, #382045 55%, #29204b 100%)",
+        boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
         transform: visible ? "translateX(0)" : "translateX(110%)",
         opacity: visible ? 1 : 0,
       }}

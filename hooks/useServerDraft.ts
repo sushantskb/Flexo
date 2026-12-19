@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 
+const draftStops = new Map<symbol, { scope: string; stop: () => Promise<void> }>();
+export async function stopDraftScope(scope: string) {
+  await Promise.all([...draftStops.values()].filter(item => item.scope === scope || item.scope.startsWith(`${scope}:`)).map(item => item.stop()));
+}
+
 const checkpoints = new Map<symbol, { scope: string; flush: () => Promise<unknown> }>();
 export function registerDraftCheckpoint(scope: string, flush: () => Promise<unknown>) {
   const key = Symbol(scope); checkpoints.set(key, { scope, flush });
@@ -25,6 +30,12 @@ export function useServerDraft<T extends object>(scope: string | null, value: T,
   const hasServerDraft = useRef(false);
   const conflict = useRef(false);
   const serial = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    if (!scope) return;
+    const key = Symbol(scope);
+    draftStops.set(key, { scope, stop: async () => { stopped.current = true; await serial.current.catch(() => {}); } });
+    return () => { draftStops.delete(key); };
+  }, [scope]);
   const endpoint = scope ? `/api/admin/drafts?scope=${encodeURIComponent(scope)}` : null;
   const scopeRef = useRef(endpoint); scopeRef.current = endpoint;
 

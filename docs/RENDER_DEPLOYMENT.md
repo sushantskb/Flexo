@@ -175,3 +175,11 @@ Official limits: https://render.com/docs/free
 Build a new release tag, push both new tags into the same repository, then update each Render service's image tag and deploy. Pushing a Docker Hub tag alone does not automatically redeploy an image-backed Render service; trigger a deploy in Render or use its deploy hook.
 
 Keep the previous image tags available for rollback. Docker images do not run schema changes automatically at startup. If a future release changes the canonical Prisma schema, apply the reviewed schema update separately from an authorized development/CI environment using the admin project. This release adds deployment packaging and a configurable upload transport; it does not require resetting the database.
+
+## Publish-ready email notifications
+
+Set admin runtime variables `BREVO_API_KEY`, `BREVO_SENDER_NAME`, and `BREVO_SENDER_EMAIL`. The sender must be verified in Brevo. Emails go to `sushantsrk2001@gmail.com`. The server checks the required draft fields and all linked video statuses before sending. A database notification receipt prevents repeat sends for the same draft generation and set of videos. Imports and drafts remain private until manually published.
+
+To receive notifications after closing the browser, schedule an authenticated GET every 2–5 minutes to `https://YOUR_ADMIN_SERVICE.onrender.com/api/admin/staging/maintenance`, with header `Authorization: Bearer YOUR_CRON_SECRET`. Use an external scheduler or the optional Render cron command documented above. Setting environment variables alone does not start a background scheduler. Video-status polling also checks notifications while an admin page is open. A notification failure is retried by maintenance and does not break upload status.
+
+Rebuild the admin Docker image after schema/code changes; Prisma generates the new PublishNotification model during the build. MongoDB creates its collection on first use; no reset is needed. Restart the local admin after regenerating Prisma.

@@ -100,6 +100,7 @@ export default function EditMoviePage() {
         {/* Edit Form */}
         <div className="movie-edit-overview glass-surface"><div className="movie-edit-artwork">{form.thumbnailUrl && <img src={form.thumbnailUrl} alt={`${form.title} backdrop`} />}</div><div><span className="movie-edit-eyebrow">MOVIE WORKSPACE</span><h2>{form.title || "Untitled movie"}</h2><p>{[form.genre, form.duration].filter(Boolean).join(" · ")}</p><p className="movie-edit-caption">Update the story, artwork and cast. Your edits save as a draft.</p></div></div>
         <nav className="movie-edit-navigation" aria-label="Movie editor sections">{[["movie-details", "Story"], ["movie-media", "Video & backdrop"], ["release-details-heading", "Artwork & release"], ["credits-heading", "Cast & production"], ["playback-heading", "Languages"], ["extras-heading", "Bonus content"]].map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}</nav>
+        <div id="tmdb-import-top" className="mb-6" />
         <form onSubmit={handleSave} className="space-y-6"><fieldset disabled={!draft.ready || saving} className="space-y-6">
           <section id="movie-details" className="admin-panel glass-surface rounded-2xl p-5 sm:p-8 space-y-6">
           <div className="flex items-center gap-2 mb-2">
@@ -219,7 +220,9 @@ export default function EditMoviePage() {
           </div>
           </section>
 
-          <CatalogueMetadataFields kind="movie" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
+          <CatalogueMetadataFields onTextImport={(text) => setForm(previous => ({ ...previous,
+              ...Object.fromEntries(Object.entries(text).filter(([key, value]) => value && key in previous && !previous[key as keyof typeof previous]))
+            }))} kind="movie" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
 
           {/* Submit */}
           <div className="movie-edit-save glass-surface"><span><strong>Ready to update?</strong><small>Save changes to update the published movie.</small></span>

@@ -198,3 +198,12 @@ See [VIDEO_UPLOADS.md](docs/VIDEO_UPLOADS.md) for B2 setup, the 10 GB routing ru
 ## Docker and Render
 
 See [RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md) for tested Linux image builds, one private Docker Hub repository with admin/app tags, Render setup, runtime secrets, and upload-bandwidth configuration. Build and push helpers are in `scripts/`; pushing is a separate explicit command.
+
+### TMDB cast and crew import
+
+Set `TMDB_API_READ_ACCESS_TOKEN` in the admin `.env` and Render admin Environment.
+Use the **API Read Access Token** from https://www.themoviedb.org/settings/api (not the shorter API key). Restart after adding it. The credential stays server-side.
+
+In any movie or series metadata editor, use **Import cast & key crew**, search a title, check its year, and select a result. Imported people enter the existing cast list; key crew roles appear in the character/role field. Missing director/writer text fields are filled too. Existing nonempty values are preserved. Imports remain drafts until you publish/save. No image is fabricated when TMDB has no portrait.
+
+The viewer About page contains the TMDB credit notice. Add an approved TMDB logo from https://www.themoviedb.org/about/logos-attribution before public use. Noncommercial use requires attribution; revenue-generating use requires a commercial agreement.

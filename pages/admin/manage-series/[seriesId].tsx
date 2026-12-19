@@ -541,7 +541,9 @@ export default function EditSeriesPage() {
         </div>
 
         <div className="mb-8 space-y-6">
-          <CatalogueMetadataFields kind="series" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
+          <CatalogueMetadataFields onTextImport={(text) => setForm(previous => ({ ...previous,
+              ...Object.fromEntries(Object.entries(text).filter(([key, value]) => value && key in previous && !previous[key as keyof typeof previous]))
+            }))} kind="series" value={form.metadata} update={(update) => setForm((previous) => ({ ...previous, metadata: update(previous.metadata) }))} />
           <div className="admin-panel glass-surface rounded-2xl p-5 sm:p-6">
             <button onClick={handleSaveInfo} disabled={saving} className="admin-primary-action inline-flex items-center gap-2 px-6 py-3 disabled:opacity-50">
               <Save size={15} /> {saving ? "Saving…" : "Save Changes"}

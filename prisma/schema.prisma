@@ -337,3 +337,9 @@ model StagedUpload {
   @@index([ownerId, scope, slot, fingerprint])
   @@index([state, updatedAt])
 }
+
+model PublishNotification {
+  id String @id @map("_id")
+  sentAt DateTime?
+  leaseUntil DateTime @default(now())
+}

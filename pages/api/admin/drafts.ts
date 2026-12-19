@@ -17,13 +17,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const existing = await prismadb.adminDraft.findUnique({ where: { id } });
     if (req.method === "GET") return res.json(existing ? { data: existing.publishedId ? null : existing.data, revision: existing.revision, generation: existing.generation, updatedAt: existing.updatedAt } : { data: null, revision: 0, generation: null });
     const { revision, generation: clientGeneration } = req.body ?? {};
-    if (req.method === "DELETE" && !existing) return res.json({ data: null, revision: 0, generation: null });
+    if (req.method === "DELETE" && !existing && req.body?.discardWorkspace !== true) return res.json({ data: null, revision: 0, generation: null });
     if (req.method === "DELETE" && clientGeneration && existing?.generation !== clientGeneration) throw new DraftError("A different draft now exists. Reload before clearing it.");
     if (!Number.isInteger(revision) || revision !== (existing?.revision ?? 0)) throw new DraftError("This draft was changed in another tab. Reload to use the latest saved version.");
     if (req.method === "DELETE") {
       if (existing) {
         const removed = await prismadb.adminDraft.deleteMany({ where: { id, ownerId: currentUser.id, revision } });
         if (!removed.count) throw new DraftError("The draft changed. Reload before clearing it.");
+      }
+      if (req.body?.discardWorkspace === true) {
+      await prismadb.adminDraft.deleteMany({ where: { ownerId: currentUser.id, scope: { startsWith: `${scope}:` } } });
+      await prismadb.adminUpload.deleteMany({ where: { ownerId: currentUser.id, scope } });
+      await prismadb.stagedUpload.updateMany({ where: { ownerId: currentUser.id, scope }, data: { slot: "discarded", scope: `discarded:${scope}` } });
       }
       return res.json({ data: null, revision: 0, generation: null });
     }

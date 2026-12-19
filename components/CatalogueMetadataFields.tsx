@@ -1,3 +1,4 @@
+import TmdbImport from "@/components/TmdbImport";
 import {
   useId,
   cloneElement,
@@ -101,12 +102,14 @@ export default function CatalogueMetadataFields({
   kind,
   collapsible = false,
   showPoster = true,
+  onTextImport,
 }: {
   value: CatalogueMetadata;
   update: Update;
   kind: "movie" | "series";
   collapsible?: boolean;
   showPoster?: boolean;
+  onTextImport?: (text: Record<string,string>) => void;
 }) {
   const set = <K extends keyof CatalogueMetadata>(
     key: K,
@@ -277,6 +280,7 @@ export default function CatalogueMetadataFields({
           </Field>
         </div>
         <div className="border-t border-white/10 pt-5">
+          <div className="mb-5"><TmdbImport kind={kind} update={update} onTextImport={onTextImport} /></div>
           <div className="mb-4 flex items-center justify-between gap-4">
             <h3 className="text-base font-medium">Cast</h3>
             <button

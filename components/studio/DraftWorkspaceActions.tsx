@@ -1,3 +1,6 @@
+import { useToast } from "@/components/Toast";
+import { useUploadDraftScope } from "@/components/UploadDraftScope";
+import { stopDraftScope } from "@/hooks/useServerDraft";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useRouter } from "next/router";
@@ -9,7 +12,11 @@ export default function DraftWorkspaceActions({
   kind: "movie" | "series";
   ready: boolean;
 }) {
+  const toast = useToast();
   const router = useRouter();
+  const scope = useUploadDraftScope();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
   const [id, setId] = useState("");
   useEffect(() => setId(crypto.randomUUID()), []);
   const [open, setOpen] = useState(false);
@@ -49,6 +56,19 @@ export default function DraftWorkspaceActions({
       >
         <FolderOpen size={15} /> Saved drafts
       </button>
+      <button type="button" disabled={!ready || cancelling} className="admin-danger-action px-4 py-2 text-sm" onClick={async () => {
+        if (!window.confirm("Discard this draft and its saved form data? Uploaded video files are retained on the video server.")) return;
+        setCancelling(true); setCancelError("");
+        try {
+          await stopDraftScope(scope);
+          const saved = await fetch(`/api/admin/drafts?scope=${encodeURIComponent(scope)}`).then(response => { if (!response.ok) throw new Error("Could not load draft."); return response.json(); });
+          const response = await fetch(`/api/admin/drafts?scope=${encodeURIComponent(scope)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: saved.revision, generation: saved.generation, discardWorkspace: true }) });
+          if (!response.ok) throw new Error("Could not discard the draft. Reload and try again.");
+          toast.success("Draft discarded.");
+          window.location.assign(kind === "movie" ? "/admin/movies" : "/admin/manage-series");
+        } catch (error) { setCancelError((error as Error).message); toast.error((error as Error).message); setCancelling(false); }
+      }}>{cancelling ? "Discarding…" : "Cancel & discard draft"}</button>
+      {cancelError && <p role="alert">{cancelError} Reload before continuing to edit.</p>}
       {open && (
         <div className="create-draft-list glass-surface">
           <p className="mb-3 text-sm text-neutral-300">

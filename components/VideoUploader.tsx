@@ -1,4 +1,5 @@
 "use client";
+import { useToast } from "@/components/Toast";
 import { registerDraftCheckpoint } from "@/hooks/useServerDraft";
 import { useUploadDraftScope, useUploadDraftReady } from "@/components/UploadDraftScope";
 import React, { useEffect, useId, useRef, useState } from "react";
@@ -10,6 +11,8 @@ interface VideoUploaderProps {
   onStateChange?: (state: TransferState) => void;
 }
 export default function VideoUploader({ onSuccess, label = "Choose a video to upload", slot, onStateChange }: VideoUploaderProps) {
+  const toast = useToast();
+  const lastStage = useRef("");
   const scope = useUploadDraftScope(), draftReady = useUploadDraftReady(), generatedSlot = useId();
   const slotId = slot || generatedSlot;
   const [state, setState] = useState<TransferState | null>(null);
@@ -23,16 +26,16 @@ export default function VideoUploader({ onSuccess, label = "Choose a video to up
     const value = current.current;
     if (value.busy || value.failed || value.paused || value.state?.state === "failed") throw new Error("Finish or resume the video upload before publishing.");
   }), [scope]);
-  const update = (next: TransferState) => { setState(next); if (next.state === "failed") setFailed(true); };
+  const update = (next: TransferState) => { if (next.state !== lastStage.current) { lastStage.current = next.state; if(next.state === "ready") toast.success("Video processing complete."); else if(next.state === "failed") toast.error(next.message); } setState(next); if (next.state === "failed") setFailed(true); };
   const start = (file?: File, videoId?: string) => {
     setBusy(!!file); setFailed(false); setPaused(false);
     transfer.current = createVideoTransfer({ file, videoId, scope, slot: slotId, onUpdate: update,
       onSuccess: id => {
-        setBusy(false); localFile.current = null;
+        setBusy(false); localFile.current = null; toast.success("Upload saved. You can close this tab while processing continues.");
         setState({ videoId: id, state: "queued", progress: 0, safeToClose: true, message: "Upload saved. Queued for video processing…" });
         successCallback.current?.(id);
       },
-      onError: message => { setBusy(false); setFailed(true); setState(previous => ({ ...previous, state: "failed", progress: previous?.progress || 0, message, safeToClose: false })); },
+      onError: message => { toast.error(message); setBusy(false); setFailed(true); setState(previous => ({ ...previous, state: "failed", progress: previous?.progress || 0, message, safeToClose: false })); },
     });
     transfer.current.start();
   };

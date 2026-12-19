@@ -1,3 +1,4 @@
+import SendTestEmail from "@/components/SendTestEmail";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Head from "next/head";
@@ -128,6 +129,7 @@ export default function AudienceDashboard({
           </h1>
         </div>
         <div className="studio-heading-actions">
+          {!analyticsOnly && <SendTestEmail />}
           <label className="studio-search">
             <Search size={18} />
             <input

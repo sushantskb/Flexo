@@ -1,3 +1,4 @@
+import { notifyPublishReady } from "@/lib/publishNotifications";
 import type { NextApiRequest, NextApiResponse } from "next";
 import axios from "axios";
 import serverAuth from "@/lib/serverAuth";
@@ -29,6 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const state = videoProcessingState(remote.data, upload.completed);
     // The provider can confirm acceptance even if the final browser checkpoint was interrupted.
     if (state.safeToClose && !upload.completed) await prismadb.adminUpload.update({ where: { id: upload.id }, data: { completed: true } });
+    if (state.state === "ready") await notifyPublishReady(currentUser.id, upload.scope).catch(() => console.error("Publish-ready email check failed; maintenance will retry."));
     return res.json({ ...state, videoId: upload.id, name: upload.name });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
