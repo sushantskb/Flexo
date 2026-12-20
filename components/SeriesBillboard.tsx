@@ -1,5 +1,6 @@
 "use client";
 
+import FlixoVideoIntro from "@/components/FlixoVideoIntro";
 import useSeriesBillboard from "@/hooks/useSeriesBillboard";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AiOutlineInfoCircle } from "react-icons/ai";
@@ -244,6 +245,7 @@ const SeriesBillboard = () => {
                 isLoaded ? "opacity-100" : "opacity-0"
               }`}
             />
+            <FlixoVideoIntro cinematic={false} />
           </MediaPlayer>
         )}
       </div>

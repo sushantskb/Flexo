@@ -1,5 +1,9 @@
 "use client";
 
+import Loader from "@/components/Loader";
+import FlixoVideoIntro from "@/components/FlixoVideoIntro";
+import {WatchPartyTitleRooms} from "@/components/WatchPartyRooms";
+import CreateWatchParty from "@/components/CreateWatchParty";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/router";
 import axios from "axios";
@@ -326,10 +330,7 @@ const Movie = () => {
   if (!data) {
     return (
       <div className="h-screen w-screen bg-[#08080b] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-fuchsia-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-zinc-500 text-sm font-medium tracking-wide">Loading...</p>
-        </div>
+        <Loader />
       </div>
     );
   }
@@ -353,7 +354,6 @@ const Movie = () => {
             ref={playerRef}
             title={playerTitle}
             src={playerSrc}
-            autoplay
             className="w-full h-full"
             onCanPlay={handleCanPlay}
             onTimeUpdate={handleTimeUpdate}
@@ -361,6 +361,7 @@ const Movie = () => {
             onEnded={handleEnded}
           >
             <MediaProvider />
+            <FlixoVideoIntro key={playerSrc} autoPlay />
             <PlyrLayout icons={plyrLayoutIcons} />
             <CenterControlsOverlay playerRef={playerRef} />
 
@@ -433,10 +434,12 @@ const Movie = () => {
           <Navbar />
           <MovieHero
             movie={data}
+            watchParty={<CreateWatchParty movieId={typeof movieId === "string" ? movieId : undefined} />}
             resume={resume}
             onPlay={() => setActiveSource("movie")}
             onTrailer={data.trailerUrl ? () => setActiveSource("trailer") : undefined}
           />
+          <WatchPartyTitleRooms movieId={typeof movieId==="string"?movieId:undefined} />
           <MovieDetailSections movie={data} onPlayClip={playClip} />
           <Footer />
         </>

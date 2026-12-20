@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import useWatchParties from "@/hooks/useWatchParties";
 import { useRouter } from "next/router";
 import { BsFillPlayFill, BsXCircleFill } from "react-icons/bs";
 import { MdHistory } from "react-icons/md";
@@ -41,7 +42,10 @@ const ContinueWatchingRow: React.FC<ContinueWatchingRowProps> = ({ data, onRemov
   const router = useRouter();
   const [ref, isInView, hasVisited] = useInView({ threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
 
-  if (!data || data.length === 0) return null;
+  const { data: parties } = useWatchParties();
+  const partyAssets = new Set([...(parties?.history || []), ...(parties?.activeRooms || [])].map(item => item.episodeId || item.movieId));
+  const soloItems = (data || []).filter(item => !partyAssets.has(item.episodeId || item.movieId));
+  if (soloItems.length === 0) return null;
 
   const handlePlay = (item: WatchProgressItem) => {
     if (item.contentType === "movie" && item.movieId) {
@@ -77,7 +81,7 @@ const ContinueWatchingRow: React.FC<ContinueWatchingRowProps> = ({ data, onRemov
 
       {/* Horizontal Scroll Row */}
       <div className="flex gap-5 overflow-x-auto scrollbar-hide smooth-scroll pb-2">
-        {data.map((item) => {
+        {soloItems.map((item) => {
           const remaining = timeRemaining(item);
           const meta = [item.episodeLabel, remaining].filter(Boolean).join(" • ");
           return (
@@ -89,7 +93,7 @@ const ContinueWatchingRow: React.FC<ContinueWatchingRowProps> = ({ data, onRemov
               {/* Thumbnail */}
               <div className="card-row relative w-full aspect-video rounded-2xl overflow-hidden bg-neutral-900 ring-1 ring-white/10 hover:ring-fuchsia-500/50">
                 {item.thumbnailUrl ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={item.thumbnailUrl}
                     alt={item.title || ""}
                     className="w-full h-full object-cover"

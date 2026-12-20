@@ -1,5 +1,9 @@
 "use client";
 
+import Loader from "@/components/Loader";
+import FlixoVideoIntro from "@/components/FlixoVideoIntro";
+import {WatchPartyTitleRooms} from "@/components/WatchPartyRooms";
+import CreateWatchParty from "@/components/CreateWatchParty";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/router";
 import axios from "axios";
@@ -419,7 +423,7 @@ export default function SeriesPage() {
   if (!data) {
     return (
       <div className="h-screen w-screen bg-[#08080b] flex items-center justify-center text-white">
-        <div className="animate-pulse text-zinc-500 font-medium">Loading...</div>
+        <Loader />
       </div>
     );
   }
@@ -449,7 +453,6 @@ export default function SeriesPage() {
           <MediaPlayer
             key={clip?.videoUrl ?? playing?.episodeId}
             ref={playerRef}
-            autoplay
             title={clip?.title ?? playing?.title}
             src={clip?.videoUrl ?? playing?.videoUrl}
             className="h-full w-full font-sans"
@@ -460,6 +463,7 @@ export default function SeriesPage() {
             onEnded={clip ? () => setClip(null) : handleEnded}
           >
             <MediaProvider />
+            <FlixoVideoIntro key={clip?.videoUrl ?? playing?.episodeId} autoPlay />
             <PlyrLayout icons={plyrLayoutIcons} />
             <CenterControlsOverlay playerRef={playerRef} />
 
@@ -540,11 +544,13 @@ export default function SeriesPage() {
         <>
           <Navbar />
           <MovieHero movie={details}
+            watchParty={startEpisode ? <CreateWatchParty episodeId={startEpisode.id} /> : undefined}
             resume={resumeProgress && resumeProgress.percentage < 99.5 ? { ...resumeProgress, duration: (parseRuntimeMinutes(startEpisode.duration) ?? 0) * 60 } : null}
             onPlay={() => start(startEpisode)}
             onTrailer={details.trailerUrl ? () => setClip({ title: `${data.title} — Trailer`, videoUrl: details.trailerUrl!, thumbnailUrl: data.thumbnailUrl, description: null, duration: null }) : undefined}
             seriesInfo={{ seasonCount: seasons.length, episodeCount: episodes.length, episodeLabel: startEpisode ? `Up next: ${startEpisode.title}` : "Episodes coming soon" }}
           />
+          <WatchPartyTitleRooms seriesId={typeof seriesId==="string"?seriesId:undefined} />
           <section className="relative z-10 mx-auto max-w-7xl px-6 pb-16 pt-8 md:px-12 md:pt-12" aria-labelledby="episodes-heading">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div><p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-fuchsia-300">Explore the series</p><h2 id="episodes-heading" className="text-2xl font-bold">Episodes <span className="ml-2 text-sm font-normal text-neutral-500">{currentSeason?.episodes.length ?? 0} available</span></h2></div>

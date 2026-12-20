@@ -1,5 +1,6 @@
 "use client";
 
+import FlixoVideoIntro from "@/components/FlixoVideoIntro";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { BsFillPlayFill } from "react-icons/bs";
@@ -185,6 +186,7 @@ const AnimeHero = ({ item }: { item: any }) => {
                 isLoaded ? "opacity-100" : "opacity-0"
               }`}
             />
+            <FlixoVideoIntro cinematic={false} />
           </MediaPlayer>
         )}
       </div>

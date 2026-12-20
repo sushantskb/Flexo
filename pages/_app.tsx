@@ -1,3 +1,6 @@
+import SiteCatalogueLoader from "@/components/SiteCatalogueLoader";
+import "@/styles/flixo-video-intro.css";
+import "@/styles/watch-party.css";
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
 import { useEffect, useRef } from "react";
@@ -27,9 +30,10 @@ export default function App({ Component, pageProps }: AppProps) {
   return (
     <>
       <Head>
+        <link rel="preload" as="image" href="/logo_transparent.png" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       </Head>
-      <Component {...pageProps} />
+      <SiteCatalogueLoader><Component {...pageProps} /></SiteCatalogueLoader>
     </>
   );
 }

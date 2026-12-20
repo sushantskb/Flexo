@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "predev": "node scripts/prepare-config.mjs",
-    "dev": "next dev --turbopack",
+    "dev": "node server.cjs",
     "prebuild": "node scripts/prepare-config.mjs",
     "build": "prisma generate && next build",
     "prelint": "node scripts/prepare-config.mjs",
-    "start": "next start",
+    "start": "NODE_ENV=production node server.cjs",
     "lint": "tsc --noEmit",
     "config:sync": "node scripts/prepare-config.mjs"
   },
@@ -29,6 +29,8 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "swr": "^2.3.3",
     "tus-js-client": "^4.3.1",
     "zustand": "^5.0.11"

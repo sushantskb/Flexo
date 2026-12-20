@@ -1,3 +1,4 @@
+import {WatchPartyNav} from "./WatchPartyRooms";
 import { BsBell, BsChevronDown, BsSearch } from "react-icons/bs";
 import MobileMenu from "./MobileMenu";
 import { useCallback, useEffect, useState } from "react";
@@ -118,7 +119,8 @@ const Navbar = () => {
         </div>
 
         {/* RIGHT: search + bell + avatar */}
-        <div className="flex items-center gap-4 md:gap-6 ml-auto">
+        <div className="flex items-center gap-2 md:gap-4 ml-auto">
+          <WatchPartyNav />
           {/* Search pill */}
           <div className="hidden sm:flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 w-44 md:w-72 focus-within:border-white/25 focus-within:bg-white/10 transition">
             <input
@@ -136,7 +138,7 @@ const Navbar = () => {
             <BsSearch className="text-lg" />
           </Link>
 
-          <button className="text-neutral-300 hover:text-white transition">
+          <button className="hidden sm:block text-neutral-300 hover:text-white transition">
             <BsBell className="text-xl" />
           </button>
 

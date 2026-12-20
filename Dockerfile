@@ -29,10 +29,12 @@ RUN npm run build
 FROM base AS runtime
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=10000
 RUN groupadd --system --gid 1001 flixo && useradd --system --uid 1001 --gid flixo flixo
-COPY --from=builder --chown=flixo:flixo /app/.next/standalone ./
+COPY --from=builder --chown=flixo:flixo /app/node_modules ./node_modules
+COPY --from=builder --chown=flixo:flixo /app/.next ./.next
+COPY --from=builder --chown=flixo:flixo /app/package.json /app/next.config.ts /app/server.cjs ./
 COPY --from=builder --chown=flixo:flixo /app/.next/static ./.next/static
 COPY --from=builder --chown=flixo:flixo /app/public ./public
 COPY --from=builder --chown=flixo:flixo /app/node_modules/.prisma ./node_modules/.prisma
 USER flixo
 EXPOSE 10000
-CMD ["node", "server.js"]
+CMD ["node", "server.cjs"]

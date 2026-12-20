@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.FLEXO_BUILD_DIR ? { distDir: process.env.FLEXO_BUILD_DIR } : {}),
   ...(process.env.FLEXO_CONTAINER_BUILD === "1" ? { experimental: { cpus: 2 } } : {}),
   reactStrictMode: true,
   images: {

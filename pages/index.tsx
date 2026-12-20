@@ -1,4 +1,5 @@
 "use client";
+import {WatchPartyContinue} from "@/components/WatchPartyRooms";
 
 import React, { useEffect, useRef, useState } from "react";
 import Billboard from "@/components/Billboard";
@@ -115,6 +116,8 @@ function HomeDashboard() {
             onRemove={() => mutateContinue()}
           />
         )}
+
+        <WatchPartyContinue />
 
         {/* Trending Now */}
         {isTrendingLoading ? (

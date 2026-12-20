@@ -31,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (req.method === "POST") {
       const { contentType, movieId, episodeId, title, thumbnailUrl, episodeLabel,
-        currentTime, duration, watchedSecondsDelta } = req.body || {};
+        currentTime, duration, watchedSecondsDelta, playbackContext } = req.body || {};
       if (!((contentType === "movie" && objectId(movieId) && episodeId == null) ||
         (contentType === "episode" && objectId(episodeId) && movieId == null))) {
         return res.status(400).json({ error: "Valid contentType and exactly one matching asset are required" });
@@ -56,6 +56,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           movieId, episodeId, seriesId: episode?.season.seriesId || null,
           duration, percentage, watchedSecondsDelta: delta, seed: previous,
         };
+        if (playbackContext === "party") {
+          // Party resume lives in WatchPartyHistory; keep audience analytics without changing solo resume.
+          await recordWatchEngagement(playback, tx);
+          return { saved: true, analyticsOnly: true, percentage };
+        }
         if (currentTime === 0 && episodeId) {
           await recordWatchEngagement(playback, tx);
           await tx.watchProgress.updateMany({ where, data: { currentTime: 0, percentage: 0 } });

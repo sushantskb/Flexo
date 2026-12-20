@@ -86,7 +86,7 @@ const MoviePosterCard: React.FC<MoviePosterCardProps> = ({ data, style, classNam
           </span>
         )}
 
-        <img
+        <img loading="lazy" decoding="async"
           className="w-full h-full object-cover"
           src={data.posterUrl?.trim() || data.thumbnailUrl}
           alt={data.title || "Movie poster"}

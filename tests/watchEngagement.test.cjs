@@ -251,3 +251,13 @@ test('failed preservation prevents legacy reset or deletion', async () => {
     assert.ok(!r.calls.some(([operation]) => operation === 'reset' || operation === 'delete'));
   }
 });
+
+test('party movie and episode viewing records analytics without writing or resetting solo resume', async () => {
+  for (const asset of [{contentType:'movie',movieId},{contentType:'episode',movieId:null,episodeId}]) {
+    const r=route({realAnalytics:true});const before={...r.previous};
+    const result=await r.request('POST',{...asset,playbackContext:'party',currentTime:120});
+    assert.equal(result.code,200);assert.equal(result.body.analyticsOnly,true);
+    assert.equal(r.calls.map(call=>call[0]).join(','),'read,analytics');assert.deepEqual(r.previous,before);
+    assert.equal([...r.rows.values()][0].watchedSeconds,135);
+  }
+});

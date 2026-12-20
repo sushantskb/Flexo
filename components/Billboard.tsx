@@ -1,5 +1,6 @@
 "use client";
 
+import FlixoVideoIntro from "@/components/FlixoVideoIntro";
 import useBillboard from "@/hooks/useBillbord";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BsFillPlayFill, BsBookmark, BsBookmarkFill } from "react-icons/bs";
@@ -279,6 +280,7 @@ const Billboard = () => {
                 isLoaded ? "opacity-100" : "opacity-0"
               }`}
             />
+            <FlixoVideoIntro cinematic={false} />
           </MediaPlayer>
         )}
       </div>

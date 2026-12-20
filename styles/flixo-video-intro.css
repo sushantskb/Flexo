@@ -1,0 +1,29 @@
+.flixo-video-intro{position:absolute;inset:0;z-index:500;display:grid;place-items:center;overflow:hidden;background:#030205;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility .4s;isolation:isolate}
+.flixo-video-intro.is-visible{opacity:1;visibility:visible;pointer-events:auto}
+.flixo-intro-halo{position:absolute;width:80%;height:95%;background:radial-gradient(ellipse at 42% 50%,#ad26751f,transparent 46%),radial-gradient(ellipse at 60% 55%,#7620cd23,transparent 48%);opacity:.7;pointer-events:none}
+.flixo-brand-sequence{position:relative;width:clamp(220px,32vw,400px);height:clamp(72px,11vw,132px);flex-shrink:0;isolation:isolate}
+.flixo-brand-wordmark,.flixo-brand-symbol{position:absolute;inset:0;will-change:transform,opacity;transform-origin:20.5% 50%}
+.flixo-brand-wordmark{clip-path:inset(0 0 0 33%)}.flixo-brand-symbol{clip-path:inset(0 67% 0 0)}
+.flixo-brand-sequence img{position:absolute;left:0;top:50%;width:100%;height:auto;max-width:none;transform:translateY(-50%);user-select:none}
+.is-cinematic .flixo-brand-wordmark{animation:flixo-wordmark-depart 2.6s ease-in-out both}
+.is-cinematic .flixo-brand-symbol{animation:flixo-symbol-zoom 2.6s linear both;filter:drop-shadow(0 0 12px #b934bf55)}
+.is-revealing .flixo-intro-halo{animation:flixo-light-bloom 2.6s ease both}
+.is-logo-loader .flixo-brand-wordmark{display:none}
+.is-logo-loader .flixo-brand-symbol{transform:translateX(29.5%);animation:flixo-symbol-breathe 2s ease-in-out infinite;filter:drop-shadow(0 0 15px #a52ec44d)}
+.flixo-site-loader{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#050308;opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;transition:opacity .28s ease,visibility .28s}
+.flixo-site-loader.is-visible{opacity:1;visibility:visible;pointer-events:auto}
+.flixo-content-loader{display:grid;place-items:center;width:100%;min-height:70vh;background:#050308;overflow:hidden}
+.is-preview{background:#07040cf5}.is-preview .flixo-brand-sequence{width:clamp(160px,22vw,260px)}
+[data-flixo-intro] [data-media-controls]{pointer-events:none}
+@keyframes flixo-wordmark-depart{0%,32%{opacity:1;transform:none;filter:blur(0)}50%{opacity:0;transform:translateX(10%);filter:blur(5px)}100%{opacity:0;transform:translateX(10%);filter:blur(5px)}}
+@keyframes flixo-symbol-zoom{0%,32%{opacity:1;transform:translateX(0) scale(1)}52%,58%{opacity:1;transform:translateX(29.5%) scale(1);filter:drop-shadow(0 0 18px #d832bc66)}70%{opacity:1;transform:translateX(29.5%) scale(3);filter:drop-shadow(0 0 25px #c73ae899)}83%{opacity:1;transform:translateX(29.5%) scale(10);filter:blur(0)}94%{opacity:1;transform:translateX(29.5%) scale(36);filter:blur(1px)}100%{opacity:0;transform:translateX(29.5%) scale(80);filter:blur(2px)}}
+@keyframes flixo-light-bloom{0%,18%{opacity:0;transform:scale(.4)}58%{opacity:.8;transform:scale(1)}88%{opacity:1;transform:scale(1.9)}100%{opacity:0;transform:scale(2.2)}}
+@keyframes flixo-symbol-breathe{0%,100%{opacity:.55;filter:drop-shadow(0 0 8px #a52ec433)}50%{opacity:1;filter:drop-shadow(0 0 22px #d44ad477)}}
+@media(prefers-reduced-motion:reduce){.flixo-video-intro,.flixo-brand-wordmark,.flixo-brand-symbol,.flixo-intro-halo,.flixo-site-loader{animation:none!important;transition:none!important}.is-cinematic .flixo-brand-wordmark{opacity:1;transform:none}.is-cinematic .flixo-brand-symbol{opacity:1;transform:none}.is-logo-loader .flixo-brand-symbol{opacity:1;transform:translateX(29.5%)}}
+.flixo-site-loader:not(.is-visible) .flixo-brand-symbol{animation-play-state:paused}
+
+.is-cinematic .flixo-brand-symbol{transform-origin:13% 50%}
+.is-cinematic:not(.is-art-ready) .flixo-brand-symbol,.is-cinematic:not(.is-art-ready) .flixo-brand-wordmark{animation-play-state:paused}
+.is-logo-loader.has-wordmark .flixo-brand-wordmark{display:block;opacity:1}
+.is-logo-loader.has-wordmark .flixo-brand-symbol{transform:none}
+@media(prefers-reduced-motion:reduce){.is-cinematic .flixo-brand-symbol{transform:none}}

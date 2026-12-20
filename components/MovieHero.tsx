@@ -18,6 +18,7 @@ interface MovieHeroProps {
   movie: MovieDetails;
   resume: ResumeInfo | null;
   onPlay: () => void;
+  watchParty?: React.ReactNode;
   onTrailer?: () => void;
   seriesInfo?: { seasonCount: number; episodeCount: number; episodeLabel?: string };
 }
@@ -65,7 +66,7 @@ const IconButton = ({
   </button>
 );
 
-const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer, seriesInfo }) => {
+const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer, seriesInfo, watchParty }) => {
   const heroRef = useRef<HTMLElement>(null);
   const animateScroll = !!seriesInfo;
   const [entered, setEntered] = useState(false);
@@ -299,6 +300,8 @@ const MovieHero: React.FC<MovieHeroProps> = ({ movie, resume, onPlay, onTrailer,
                 Watch Trailer
               </button>
             )}
+
+            {watchParty}
 
             {!seriesInfo && <IconButton label={isFavourite ? "Remove from My List" : "Add to My List"} active={isFavourite} onClick={toggleFavourite}>
               {isFavourite ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
