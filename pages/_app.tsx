@@ -1,3 +1,4 @@
+import { ConfirmProvider } from "@/components/ConfirmDialog";
 import "@/styles/globals.css";
 import "@/styles/studio-dashboard.css";
 import "@/styles/catalogue-create.css";
@@ -17,6 +18,7 @@ export default function App({
   return (
     <SessionProvider session={session}>
       <ToastProvider>
+      <ConfirmProvider>
         <div
           className={
             isAdminPage
@@ -37,6 +39,7 @@ export default function App({
             <Component {...pageProps} />
           </div>
         </div>
+      </ConfirmProvider>
       </ToastProvider>
     </SessionProvider>
   );

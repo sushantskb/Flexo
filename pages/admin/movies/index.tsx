@@ -1,4 +1,5 @@
 "use client";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -21,6 +22,7 @@ function timeSince(dateStr: string) {
 }
 
 export default function ManageMoviesPage() {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const { data: currentUser } = useCurrentUser();
   const { data: movieList, isLoading, mutate } = useMovieList();
@@ -29,7 +31,7 @@ export default function ManageMoviesPage() {
   const toast = useToast();
 
   const handleDelete = async (movieId: string, title: string) => {
-    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    if (!await confirmAction(`Delete "${title}"? Its videos and uploaded images will be deleted from cloud storage. This cannot be undone.`)) return;
 
     setDeleting(movieId);
     try {

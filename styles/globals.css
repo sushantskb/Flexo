@@ -650,3 +650,13 @@ body {
 .movie-edit-save strong { font-size: 13px; }
 .movie-edit-save small { font-size: 11px; color: #aaa3b3; margin-top: 4px; }
 @media(max-width: 767px) { .cast-editor-grid { grid-template-columns: 1fr; } .movie-edit-overview { gap: 14px; } .movie-edit-artwork { width: 100px; } .movie-edit-overview h2 { font-size: 19px; } .movie-edit-caption { display: none; } .movie-edit-save small { display: none; } }
+
+.admin-confirm-dialog { width: min(460px, calc(100vw - 32px)); margin: auto; padding: 30px; border: 1px solid #c57cd34d; border-radius: 24px; color: #faf6ff; background: linear-gradient(135deg, #412238, #282039 65%, #241d35); box-shadow: 0 30px 100px #000a; }
+.admin-confirm-dialog::backdrop { background: #08050dbd; backdrop-filter: blur(6px); }
+.admin-confirm-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #ef6ba326; color: #ffa4bf; margin-bottom: 18px; }
+.admin-confirm-dialog h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.admin-confirm-dialog p { margin-top: 12px; color: #d2c9d9; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.admin-confirm-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+.admin-confirm-actions button { border-radius: 12px; padding: 11px 18px; font-size: 13px; font-weight: 600; }
+.admin-confirm-danger { background: linear-gradient(110deg, #cf467c, #a644d2); border: 1px solid #ffb1d333; color: white; }
+.admin-confirm-actions button:focus-visible { outline: 2px solid #eda9ef; outline-offset: 4px; }

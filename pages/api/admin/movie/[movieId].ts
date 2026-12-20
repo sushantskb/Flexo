@@ -1,3 +1,4 @@
+import { deleteCatalogueMedia } from "@/lib/deleteCatalogueMedia";
 import { publishDraft, DraftError } from "@/lib/adminDrafts";
 import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
@@ -20,6 +21,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     // DELETE movie
     if (req.method === "DELETE") {
+      await deleteCatalogueMedia("movie", movieId);
       await prismadb.movie.delete({
         where: { id: movieId },
       });

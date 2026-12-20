@@ -1,3 +1,5 @@
+import { useToast } from "@/components/Toast";
+import { useUploadDraftScope } from "@/components/UploadDraftScope";
 import { uploadToCloudinary } from "@/lib/uploadToCloudinary";
 import { useState } from "react";
 import { ImageUp } from "lucide-react";
@@ -11,23 +13,30 @@ export default function ImageUploader({
   onSuccess,
   label = "Choose a thumbnail",
 }: ImageUploaderProps) {
+  const toast = useToast();
+  const [busy,setBusy] = useState(false);
+  const scope = useUploadDraftScope();
   const [status, setStatus] = useState<string>("");
 
   const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    event.target.value = "";
+    if (!file || busy) return;
+    setBusy(true);
 
     try {
       setStatus("Uploading image...");
-      const url = await uploadToCloudinary(file);
+      const url = await uploadToCloudinary(file, scope);
       setStatus("Image uploaded");
+      toast.success("Image uploaded.");
       if (onSuccess) onSuccess(url as string);
     } catch (error) {
-      console.error("Error uploading image:", error);
-      setStatus("Image upload failed");
-    }
+      const message = error instanceof Error ? error.message : "Image upload failed";
+      setStatus(message);
+      toast.error(message);
+    } finally { setBusy(false); }
   };
 
   return (
@@ -38,6 +47,7 @@ export default function ImageUploader({
           <p className="text-sm">{label}</p>
         </div>
         <input
+          disabled={busy}
           type="file"
           accept="image/*"
           aria-label={label}

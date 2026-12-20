@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/ConfirmDialog";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import useSWR from "swr";
@@ -16,6 +17,7 @@ const labels: Record<string, string> = { scanning: "Reading source library", cop
 const initialForm = { libraryId: "", apiKey: "", hostname: "", tokenKey: "" };
 
 export default function VideoHostingPage() {
+  const confirmAction = useConfirm();
   const { data, error, mutate } = useSWR<Status>(endpoint, fetcher, { refreshInterval: 5000, revalidateOnFocus: true });
   const [form, setForm] = useState(initialForm);
   const [allowMp4, setAllowMp4] = useState(false);
@@ -51,7 +53,7 @@ export default function VideoHostingPage() {
 
   const command = async (action: "start" | "retry" | "cancel") => {
     if (busy) return;
-    if (action === "cancel" && !window.confirm("Stop this migration? The old library remains active. Copies already imported into the destination will be kept.")) return;
+    if (action === "cancel" && !await confirmAction("Stop this migration? The old library remains active. Copies already imported into the destination will be kept.")) return;
     setBusy(true);
     setNotice("");
     try {

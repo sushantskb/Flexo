@@ -26,7 +26,7 @@ export default async function handler(req:NextApiRequest,res:NextApiResponse){
   if(req.body.action==='inspect')return res.json({title:form.title,kind,draftId:draft.id,expiresAt:link.expiresAt});
   const password=req.body.password;
   if(typeof password!=='string'||!password||password.length>1024)return res.status(400).json({message:'Enter your admin password.'});
-  const claimed=await prismadb.emailPublishLink.updateMany({where:{id,usedAt:null,attempts:{lt:5},leaseUntil:{lt:new Date()}},data:{attempts:{increment:1},leaseUntil:new Date(Date.now()+120000)}});
+  const claimed=await prismadb.emailPublishLink.updateMany({where:{id,OR:[{usedAt:null},{usedAt:{isSet:false}}],attempts:{lt:5},leaseUntil:{lt:new Date()}},data:{attempts:{increment:1},leaseUntil:new Date(Date.now()+120000)}});
   if(!claimed.count)return res.status(429).json({message:'Another request is running or this link is locked.'});
   try{
    const owner=await prismadb.user.findUnique({where:{id:link.ownerId}});

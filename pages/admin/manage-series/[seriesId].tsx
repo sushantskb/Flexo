@@ -1,4 +1,5 @@
 "use client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { useCatalogueRefresh } from "@/hooks/useCatalogueRefresh";
 import { seriesEditorForm } from "@/lib/catalogueEditor";
 import { useServerDraft, flushDraftScope } from "@/hooks/useServerDraft";
@@ -286,6 +287,7 @@ function BulkEpisodePanel({
 
 // ── Main edit page ─────────────────────────────────────────────────────────────
 export default function EditSeriesPage() {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const { seriesId } = router.query;
   const { data, isLoading, mutate } = useSeries(seriesId as string);
@@ -391,7 +393,7 @@ export default function EditSeriesPage() {
 
   const handleDeleteSeason = async (seasonId: string, seasonNumber: number) => {
     if (seasonId.startsWith("draft-")) { setStagedSeasons((previous) => previous.filter((season) => season.id !== seasonId)); return; }
-    if (deletingId || !confirm(`Permanently delete Season ${seasonNumber}, all its episodes, and their videos from Bunny? This cannot be undone.`)) return;
+    if (deletingId || !await confirmAction(`Permanently delete Season ${seasonNumber}, all its episodes, and their videos from the video server? This cannot be undone.`)) return;
     setDeletingId(seasonId);
     try {
       await axios.delete(`/api/admin/series/${seriesId}/season`, { data: { seasonId } });
@@ -411,7 +413,7 @@ export default function EditSeriesPage() {
       setAdditions((previous) => Object.fromEntries(Object.entries(previous).map(([id, episodes]) => [id, episodes.filter((episode) => episode.videoId !== videoId)])));
       return;
     }
-    if (deletingId || !confirm("Permanently delete this episode and its video from Bunny? This cannot be undone.")) return;
+    if (deletingId || !await confirmAction("Permanently delete this episode and its video from the video server? This cannot be undone.")) return;
     setDeletingId(episodeId);
     try {
       await axios.delete(`/api/admin/series/${seriesId}/episode`, { data: { episodeId } });

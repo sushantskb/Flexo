@@ -1,3 +1,4 @@
+import { adminOrigin } from "@/lib/adminOrigin";
 import { notifyPublishReady } from "@/lib/publishNotifications";
 import crypto from "crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -18,7 +19,7 @@ export default async function handler(
   )
     return res.status(401).end();
   try {
-    const notifications = await notifyPublishReady();
+    const notifications = await notifyPublishReady(undefined, undefined, adminOrigin(req));
     return res.json({notifications, staging: await maintainStagedUploads()});
   } catch {
     return res

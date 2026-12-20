@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
-const client = global.prismadb || new PrismaClient();
+const cached = global.prismadb;
+const client = cached && cached.publishNotification && cached.emailPublishLink && cached.adminImageUpload ? cached : new PrismaClient();
 
 if (process.env.NODE_ENV === "production") global.prismadb = client;
 

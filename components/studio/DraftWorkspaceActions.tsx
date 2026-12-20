@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { useUploadDraftScope } from "@/components/UploadDraftScope";
 import { stopDraftScope } from "@/hooks/useServerDraft";
@@ -12,6 +13,7 @@ export default function DraftWorkspaceActions({
   kind: "movie" | "series";
   ready: boolean;
 }) {
+  const confirmAction = useConfirm();
   const toast = useToast();
   const router = useRouter();
   const scope = useUploadDraftScope();
@@ -57,13 +59,13 @@ export default function DraftWorkspaceActions({
         <FolderOpen size={15} /> Saved drafts
       </button>
       <button type="button" disabled={!ready || cancelling} className="admin-danger-action px-4 py-2 text-sm" onClick={async () => {
-        if (!window.confirm("Discard this draft and its saved form data? Uploaded video files are retained on the video server.")) return;
+        if (!await confirmAction("Discard this draft and delete its uploaded videos and tracked images from cloud storage? This cannot be undone.")) return;
         setCancelling(true); setCancelError("");
         try {
           await stopDraftScope(scope);
           const saved = await fetch(`/api/admin/drafts?scope=${encodeURIComponent(scope)}`).then(response => { if (!response.ok) throw new Error("Could not load draft."); return response.json(); });
           const response = await fetch(`/api/admin/drafts?scope=${encodeURIComponent(scope)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: saved.revision, generation: saved.generation, discardWorkspace: true }) });
-          if (!response.ok) throw new Error("Could not discard the draft. Reload and try again.");
+          if (!response.ok) { const error = await response.json(); throw new Error(error.message || "Could not discard the draft. Reload and try again."); }
           toast.success("Draft discarded.");
           window.location.assign(kind === "movie" ? "/admin/movies" : "/admin/manage-series");
         } catch (error) { setCancelError((error as Error).message); toast.error((error as Error).message); setCancelling(false); }

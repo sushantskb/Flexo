@@ -1,4 +1,5 @@
 "use client";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -26,6 +27,7 @@ function isNewlyAdded(dateStr: string) {
 }
 
 export default function ManageSeriesPage() {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const { data: currentUser } = useCurrentUser();
   const { data: seriesList, isLoading, mutate } = useSeriesList();
@@ -34,8 +36,8 @@ export default function ManageSeriesPage() {
 
   const handleDelete = async (seriesId: string, title: string) => {
     if (
-      !confirm(
-        `Delete "${title}" and all its seasons/episodes? This cannot be undone.`,
+      !await confirmAction(
+        `Delete "${title}" and all its seasons/episodes? Its videos and uploaded images will be deleted from cloud storage. This cannot be undone.`,
       )
     )
       return;

@@ -1,3 +1,4 @@
+import { adminOrigin } from "@/lib/adminOrigin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import crypto from "crypto";
 import prismadb from "@/lib/prismadb";
@@ -21,12 +22,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (req.method === "DELETE" && clientGeneration && existing?.generation !== clientGeneration) throw new DraftError("A different draft now exists. Reload before clearing it.");
     if (!Number.isInteger(revision) || revision !== (existing?.revision ?? 0)) throw new DraftError("This draft was changed in another tab. Reload to use the latest saved version.");
     if (req.method === "DELETE") {
+      if (req.body?.discardWorkspace === true) {
+        const { discardDraftMedia } = await import("@/lib/discardDraftMedia");
+        await discardDraftMedia(currentUser.id, scope);
+      }
       if (existing) {
         const removed = await prismadb.adminDraft.deleteMany({ where: { id, ownerId: currentUser.id, revision } });
         if (!removed.count) throw new DraftError("The draft changed. Reload before clearing it.");
       }
       if (req.body?.discardWorkspace === true) {
-      await prismadb.adminDraft.deleteMany({ where: { ownerId: currentUser.id, scope: { startsWith: `${scope}:` } } });
+      const children = await prismadb.adminDraft.findMany({ where: { ownerId: currentUser.id, scope: { startsWith: `${scope}:` } }, select: { id: true, scope: true } });
+      const ownedChildren = children.filter(child => !(scope.endsWith(":new") && /^[a-f\d-]{36}(?::|$)/i.test(child.scope.slice(scope.length + 1))));
+      await prismadb.adminDraft.deleteMany({ where: { ownerId: currentUser.id, id: { in: ownedChildren.map(child => child.id) } } });
       await prismadb.adminUpload.deleteMany({ where: { ownerId: currentUser.id, scope } });
       await prismadb.stagedUpload.updateMany({ where: { ownerId: currentUser.id, scope }, data: { slot: "discarded", scope: `discarded:${scope}` } });
       }
@@ -40,11 +47,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const changed = await prismadb.adminDraft.updateMany({ where: { id, ownerId: currentUser.id, revision }, data: { data, generation, publishedId: null, revision: { increment: 1 } } });
       if (!changed.count) throw new DraftError("The draft changed while saving. Reload before continuing.");
     } else await prismadb.adminDraft.create({ data: { id, ownerId: currentUser.id, scope, data, revision: 1, generation, publishedId: null } });
+    // Final metadata or video-ID persistence may happen after video polling stops.
+    try {
+      const { notifyPublishReady } = await import("@/lib/publishNotifications");
+      await notifyPublishReady(currentUser.id, scope, adminOrigin(req));
+    } catch (error) {
+      console.error("Draft readiness email failed", { message: error instanceof Error ? error.message : "Unknown error" });
+    }
     return res.json({ revision: revision + 1, generation, updatedAt: new Date() });
   } catch (error) {
     if (error instanceof DraftError) return res.status(error.status).json({ message: error.message });
     if (error instanceof Error && ["Not signed in", "Not authorized"].includes(error.message)) return res.status(401).json({ message: "Sign in as an admin to save drafts." });
     if ((error as { code?: string })?.code === "P2002") return res.status(409).json({ message: "Another tab saved this draft first. Reload to continue." });
-    return res.status(500).json({ message: "Could not save the server draft. Keep this page open and retry." });
+    return res.status(500).json({ message: req.method === "DELETE" ? "Cloud cleanup failed. Draft retained. Restart admin after the Prisma update, then retry." : "Could not save the server draft. Keep this page open and retry." });
   }
 }

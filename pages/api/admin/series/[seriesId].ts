@@ -1,3 +1,4 @@
+import { deleteCatalogueMedia } from "@/lib/deleteCatalogueMedia";
 import { publishDraft, DraftError } from "@/lib/adminDrafts";
 import { withBunnyMigrationGuard } from "@/lib/withBunnyMigrationGuard";
 import { NextApiRequest, NextApiResponse } from "next";
@@ -26,6 +27,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       });
       if (!series) return res.status(404).json({ message: "Series not found" });
 
+      await deleteCatalogueMedia("series", seriesId);
+
       // Delete episodes for each season, then seasons, then series
       for (const season of series.seasons) {
         await prismadb.episode.deleteMany({ where: { seasonId: season.id } });
@@ -35,6 +38,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
       return res.status(200).json({ message: "Series deleted" });
     } catch (error) {
+      if (error instanceof DraftError) return res.status(error.status).json({ message: error.message });
       console.error("Error deleting series:", error);
       return res.status(500).end();
     }

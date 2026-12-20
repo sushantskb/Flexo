@@ -1,0 +1,4 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=require('typescript');
+function origin(env,headers){const output={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/adminOrigin.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:output,URL,Error,process:{env}});return output.adminOrigin({headers});}
+test('local links retain actual port instead of stale auth configuration',()=>{for(const port of [3000,3001,3010])assert.equal(origin({NEXTAUTH_URL:'http://localhost:3001'},{host:`localhost:${port}`}),`http://localhost:${port}`)});
+test('Render public origin takes priority and forwarded headers cannot replace it',()=>{assert.equal(origin({RENDER_EXTERNAL_URL:'https://admin.onrender.com',NEXTAUTH_URL:'http://localhost:3001'},{host:'admin.onrender.com','x-forwarded-host':'evil.example'}),'https://admin.onrender.com')});

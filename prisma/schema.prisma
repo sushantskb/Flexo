@@ -355,3 +355,11 @@ model EmailPublishLink {
   attempts Int @default(0)
   leaseUntil DateTime @default(now())
 }
+
+model AdminImageUpload {
+ id String @id @map("_id")
+ ownerId String @db.ObjectId
+ scope String
+ publicId String
+ createdAt DateTime @default(now())
+}

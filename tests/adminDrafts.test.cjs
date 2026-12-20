@@ -23,6 +23,7 @@ function setup() {
     if (cache[file]) return cache[file];
     const exports = {}; cache[file] = exports;
     vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { exports, require: (id) => {
+      if (id === '@/lib/adminOrigin') return { adminOrigin: () => 'http://localhost:3000' };
       if (id === 'crypto') return { default: crypto };
       if (id === '@/lib/prismadb') return { default: db };
       if (id === '@/lib/serverAuth') return { default: async (req) => { if (req.unsigned) throw Error('Not signed in'); return { currentUser: { id: req.owner || owner, role: 'admin' } }; } };
