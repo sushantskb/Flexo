@@ -1,100 +1,99 @@
 # Deploy both Flixo applications to Render from one private Docker repository
 
-## Layout and images
+## Images: latest only
 
-Keep both checkouts next to each other when building:
+Keep the two checkouts beside each other:
 
 ```text
 Flexo/
-  Flexo-admin/  # admin branch; canonical Prisma schema and deployment helpers
-  Flexo-app/    # main branch; viewer application
+  Flexo-admin/  # admin application, canonical Prisma schema and deployment helpers
+  Flexo-app/    # viewer application
 ```
 
-The two applications are separate images and Render Web Services, but share **one** Docker Hub repository:
+Use exactly two moving tags in the same private Docker Hub repository:
 
-| Image                                    | Render service               |
-| ---------------------------------------- | ---------------------------- |
-| `YOUR_USERNAME/flixo:admin-2026-12-16` | Admin                        |
-| `YOUR_USERNAME/flixo:app-2026-12-16`   | Viewer                       |
-| `YOUR_USERNAME/flixo:admin-latest`     | Optional moving admin alias  |
-| `YOUR_USERNAME/flixo:app-latest`       | Optional moving viewer alias |
+| Image | Render service |
+| --- | --- |
+| `docker.io/flixottt/flixo:admin-latest` | Admin |
+| `docker.io/flixottt/flixo:app-latest` | Viewer |
 
-A Docker repository can contain both images under different tags. Create only one repository named `flixo` in Docker Hub and select **Private** before the first push. Both services use the same read-only Docker Hub registry credential in Render.
+No dated tags are created. Both applications cannot share a single bare `:latest` tag because they are different images; each role has its own `-latest` tag in the one private repository. GitHub retains the source-code history.
 
-The images use Node 22, Debian/OpenSSL, Next.js standalone output, a non-root runtime user, and port `10000` bound to `0.0.0.0`. They target `linux/amd64`, which Render requires. Each Dockerfile has a matching Dockerfile-specific ignore file: neither local `.env` files, Git metadata, host `node_modules`, nor host `.next` artifacts enter the build context. Runtime credentials are not required to build the image and are not baked into its layers.
+Both Dockerfiles use Node 22, Debian/OpenSSL and a non-root runtime user. The admin uses Next.js standalone output; the viewer runs its custom Next.js/Socket.IO server with `node server.cjs`. They listen on port `10000` at `0.0.0.0` and target Render's `linux/amd64` platform.
 
-Both builds copy `Flexo-admin/prisma/schema.prisma`. The viewer build explicitly skips local env synchronization and never fetches a schema from Git. This removes the dependency on a sibling checkout or Git credentials inside the running container.
+Dockerfile-specific ignore files exclude credentials, Git metadata, host dependencies, local Next.js output and isolated `.next-*` test builds. Both images build against `Flexo-admin/prisma/schema.prisma`.
 
-## Build locally
+## Recommended update command: rebuild and push
 
-From `/Users/apple/Development/Personal/Flexo`:
+Start Docker Desktop and wait until `docker info` succeeds.
+
+From **inside Flexo-admin**, run:
 
 ```sh
-node Flexo-admin/scripts/build-docker-images.mjs --repository flixo --tag 2026-12-16
+docker login
+node scripts/push-docker-images.mjs flixottt/flixo
 ```
 
-This builds and loads both images into local Docker. It does **not** log in or push. On an Apple Silicon Mac it builds AMD64 images via Docker's emulation, so the first build can take longer than native builds.
+If your terminal is in the shared **Flexo** directory instead, use:
 
-Only these public browser values are read from each checkout's local environment files and passed as build arguments:
+```sh
+docker login
+node Flexo-admin/scripts/push-docker-images.mjs flixottt/flixo
+```
+
+The push helper always rebuilds both applications from the current workspace before publishing either image. It targets `linux/amd64`, waits for both builds to succeed, verifies both local image references, and pushes only:
+
+```text
+flixottt/flixo:admin-latest
+flixottt/flixo:app-latest
+```
+
+Wait until **both pushes succeed** before deploying in Render. A push or build failure exits with an error. The helper uses your existing Docker login; it does not log in or store a token.
+
+Do not add `--tag` or a date: dated tags are no longer supported. You do not need to run a separate build command before the recommended push command.
+
+## Configure Render once
+
+Create two Web Services using **Existing Image**, or edit the Image URL of the existing image-backed services:
+
+1. Admin image: `docker.io/flixottt/flixo:admin-latest`.
+2. Viewer image: `docker.io/flixottt/flixo:app-latest`.
+3. Select the same Docker Hub registry credential for both services.
+4. Set the health check path to `/api/health` and configure the runtime variables below.
+5. Keep the viewer Docker command at its image default, `node server.cjs`.
+
+Remove any old dated tag or fixed `@sha256:...` digest from each service's configured Image URL. A service pinned to an older reference will keep deploying that image even if you push `app-latest`.
+
+After each successful push, select **Manual Deploy → Deploy latest reference** on **both** services. Pushing to Docker Hub does not automatically deploy an image-backed service. Wait for the new deployment to become **Live**, then refresh the site.
+
+The example `deploy/render.example.yaml` already uses `admin-latest` and `app-latest`. Replace its username placeholder and configure the shared registry credential before using it.
+
+Official reference: https://render.com/docs/deploying-an-image
+
+## Build without pushing (optional)
+
+From inside **Flexo-admin**:
+
+```sh
+node scripts/build-docker-images.mjs --repository flixottt/flixo
+```
+
+Or from the shared **Flexo** directory:
+
+```sh
+node Flexo-admin/scripts/build-docker-images.mjs --repository flixottt/flixo
+```
+
+This only builds and loads the two latest images locally. It never pushes. The recommended push helper will still rebuild before publishing, using Docker's cache for unchanged layers.
+
+Only these public browser values are read from each checkout's environment files and passed as build arguments:
 
 ```dotenv
 NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=
 NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=
 ```
 
-Shell environment values override the files. The viewer's `.env.app.local` values override its other local values. These are public browser configuration, not Cloudinary API credentials. Changing a `NEXT_PUBLIC_*` value requires rebuilding the affected image. Database passwords, authentication secrets, video keys, B2 keys and Cloudinary API secrets are never passed as build arguments.
-
-For a manual build, supply the two public arguments explicitly:
-
-```sh
-docker buildx build --platform linux/amd64 --load \
-  --file Flexo-admin/Dockerfile \
-  --build-arg NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME \
-  --build-arg NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET \
-  --tag flixo:admin-2026-12-16 .
-
-docker buildx build --platform linux/amd64 --load \
-  --file Flexo-app/Dockerfile \
-  --build-arg NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME \
-  --build-arg NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET \
-  --tag flixo:app-2026-12-16 .
-```
-
-The shared parent directory is the Docker build context for both commands.
-
-## Log in and push
-
-After creating your single private `flixo` repository:
-
-```sh
-docker login
-node Flexo-admin/scripts/push-docker-images.mjs flixottt/flixo --tag 2026-12-16
-```
-
-The helper checks both local images exist, then tags and pushes both release tags and both `*-latest` aliases to the same repository. It does not log in or store your token. Alternatively, the four direct commands for the two release images are:
-
-```sh
-docker tag flixo:admin-2026-12-16 YOUR_DOCKERHUB_USERNAME/flixo:admin-2026-12-16
-docker tag flixo:app-2026-12-16 YOUR_DOCKERHUB_USERNAME/flixo:app-2026-12-16
-docker push YOUR_DOCKERHUB_USERNAME/flixo:admin-2026-12-16
-docker push YOUR_DOCKERHUB_USERNAME/flixo:app-2026-12-16
-```
-
-Use a new release tag on later builds so previous releases remain available for rollback.
-
-## Create the two Render services
-
-1. In Render, select **New → Web Service → Existing Image**.
-2. For admin, use `docker.io/YOUR_DOCKERHUB_USERNAME/flixo:admin-2026-12-16`.
-3. Add a Docker Hub registry credential using your Docker Hub username and a personal access token with **read** access to the private repository. Give the credential a name such as `flixo-dockerhub`.
-4. Choose a service name, for example `flixo-admin`. Use the actual public URL Render assigns; names might be unavailable and receive a suffix.
-5. Set Health Check Path to `/api/health`. Leave the Docker command override empty so `node server.js` runs.
-6. Add the runtime environment below, then deploy.
-7. Repeat for the viewer with `docker.io/YOUR_DOCKERHUB_USERNAME/flixo:app-2026-12-16`, reusing the **same** registry credential.
-
-For Blueprint deployment, `deploy/render.example.yaml` defines the two image-based services. Replace `YOUR_DOCKERHUB_USERNAME`, configure the named registry credential, and select that file's path in Render Blueprint setup. It declares no paid cron or worker services. Optional integrations need their extra environment variables added in the dashboard as described below.
-
-Official reference: https://render.com/docs/deploying-an-image
+Shell environment values override the files. The viewer's `.env.app.local` values override its other local values. Changing a `NEXT_PUBLIC_*` value requires rebuilding. Database credentials, authentication secrets, video keys and Cloudinary API secrets are not passed as build arguments.
 
 ## Runtime environment
 
@@ -172,9 +171,20 @@ Official limits: https://render.com/docs/free
 
 ## Updates and rollback
 
-Build a new release tag, push both new tags into the same repository, then update each Render service's image tag and deploy. Pushing a Docker Hub tag alone does not automatically redeploy an image-backed Render service; trigger a deploy in Render or use its deploy hook.
+Use the recommended push command above for every update, then choose **Deploy latest reference** on both Render services. Their Image URLs stay unchanged.
 
-Keep the previous image tags available for rollback. Docker images do not run schema changes automatically at startup. If a future release changes the canonical Prisma schema, apply the reviewed schema update separately from an authorized development/CI environment using the admin project. This release adds deployment packaging and a configurable upload transport; it does not require resetting the database.
+If a deployment still shows old code:
+
+1. Check that both builds and both pushes completed successfully.
+2. Check that Render is configured for the matching `admin-latest` or `app-latest` image in `flixottt/flixo`.
+3. Deploy the latest reference and wait for the new deployment to become Live.
+4. Confirm you are opening the matching admin or viewer URL.
+
+The push helper rebuilds first to prevent republishing stale local images. A GitHub push alone does not rebuild Docker Hub images.
+
+After both Render services are live on their latest tags, remove obsolete dated tags from the Docker Hub repository's Tags page. Keep only `admin-latest` and `app-latest`. The scripts do not delete existing registry tags.
+
+For rollback, check out the desired code version from GitHub, rebuild and push using the same command, then deploy the latest reference again. Since only moving tags are retained, an older Docker image may no longer be available for Render's image rollback. Database/schema changes are separate from source-code rollback; these scripts do not reset or migrate the database at startup.
 
 ## Publish-ready email notifications
 

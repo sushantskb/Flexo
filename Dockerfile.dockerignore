@@ -13,6 +13,8 @@
 **/node_modules/**
 **/.next
 **/.next/**
+**/.next-*
+**/.next-*/**
 **/coverage
 **/coverage/**
 **/*.pem
