@@ -63,3 +63,9 @@ services:
         sync: false
       - key: BUNNY_CDN_TOKEN_KEY
         sync: false
+
+      # Optional: Stream Video app credentials for watch-party audio calls.
+      - key: STREAM_API_KEY
+        sync: false
+      - key: STREAM_API_SECRET
+        sync: false

@@ -12,10 +12,10 @@ Flexo/
 
 Use exactly two moving tags in the same private Docker Hub repository:
 
-| Image | Render service |
-| --- | --- |
-| `docker.io/flixottt/flixo:admin-latest` | Admin |
-| `docker.io/flixottt/flixo:app-latest` | Viewer |
+| Image                                     | Render service |
+| ----------------------------------------- | -------------- |
+| `docker.io/flixottt/flixo:admin-latest` | Admin          |
+| `docker.io/flixottt/flixo:app-latest`   | Viewer         |
 
 No dated tags are created. Both applications cannot share a single bare `:latest` tag because they are different images; each role has its own `-latest` tag in the one private repository. GitHub retains the source-code history.
 
@@ -201,3 +201,9 @@ New readiness emails include a 24-hour link to `/publish-email`. The token lives
 ## Watch parties (viewer)
 
 The viewer starts with `node server.cjs` to serve Next.js and Socket.IO on one Render port. Its Dockerfile packages the full Next build and dependencies; the admin still uses standalone output. Rebuild the viewer image and manually redeploy. Keep one viewer instance for this first version. MongoDB stores `WatchParty` snapshots; live presence/broadcasts belong to the current instance. No new environment credentials or realtime SaaS account are required. See `Flexo-app/docs/WATCH_PARTIES.md` for usage and limits. CDN delivery still adds traffic for each viewer; trial credits do not provide unlimited free streaming.
+
+### Optional watch-party audio calls
+
+Add `STREAM_API_KEY` and `STREAM_API_SECRET` from your Stream **Video app** to the viewer service's Render environment. These are runtime settings; keep the secret server-only. For local development, put them in `Flexo-app/.env.app.local`, which is preserved when `.env` regenerates. Rebuild/push the viewer image and deploy its latest reference to install the SDK and audio controls.
+
+Voice connects only after **Join voice**; microphones start muted. The first voice connection configures a private audio-only call type. Each signed-in friend must join the watch room before joining its voice call. Stream usage allowances and billing apply separately from Bunny bandwidth. See `Flexo-app/docs/WATCH_PARTIES.md` for behavior and limits.
