@@ -170,7 +170,7 @@ const Movie = () => {
 
   // Save progress
   const saveProgress = useCallback(async () => {
-    if (!playerRef.current || !movieId || !data) return;
+    if (activeSource !== "movie" || !playerRef.current || !movieId || !data) return;
     const ct = playerRef.current.currentTime;
     const dur = playerRef.current.duration;
     if (ct < 3 || !dur) return;
@@ -188,7 +188,7 @@ const Movie = () => {
       });
       setResume({ currentTime: ct, duration: dur, percentage: (ct / dur) * 100 });
     } catch { watchTime.restorePending(watchedSecondsDelta); }
-  }, [movieId, data, profile?.id, watchTime.takePending, watchTime.restorePending]);
+  }, [activeSource, movieId, data, profile?.id, watchTime.takePending, watchTime.restorePending]);
 
   // Periodic auto-save progress
   useEffect(() => {

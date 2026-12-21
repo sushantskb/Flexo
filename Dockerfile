@@ -35,6 +35,7 @@ COPY --from=builder --chown=flixo:flixo /app/package.json /app/next.config.ts /a
 COPY --from=builder --chown=flixo:flixo /app/.next/static ./.next/static
 COPY --from=builder --chown=flixo:flixo /app/public ./public
 COPY --from=builder --chown=flixo:flixo /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder --chown=flixo:flixo /app/lib/partyVoice.cjs ./lib/partyVoice.cjs
 USER flixo
 EXPOSE 10000
 CMD ["node", "server.cjs"]
