@@ -182,6 +182,7 @@ export default function BulkUploadTab({
           videoId,
           jobId,
           transferStage,
+          transferState,
           safeToClose,
         }) => ({
           id,
@@ -195,6 +196,7 @@ export default function BulkUploadTab({
           videoId,
           jobId,
           transferStage,
+          transferState,
           safeToClose,
         }),
       ),
@@ -207,11 +209,9 @@ export default function BulkUploadTab({
           ...file,
           file: null,
           status:
-            file.status === "done"
-              ? "done"
-              : file.videoId && file.safeToClose
-                ? "idle"
-                : "error",
+            file.videoId && file.safeToClose
+              ? file.transferState === "ready" ? "done" : "idle"
+              : "error",
           errorMsg:
             file.status === "done" || (file.videoId && file.safeToClose)
               ? undefined
@@ -220,6 +220,13 @@ export default function BulkUploadTab({
       );
     },
   );
+
+  // A saved bulk workspace can outlive a season removed from the main draft.
+  useEffect(() => {
+    if (!draft.ready || seasonSelection === "new") return;
+    const exists = existingSeasons.some(season => seasonSelection === (season.id ? `existing_id_${season.id}` : `existing_num_${season.number}`));
+    if (!exists) setSeasonSelection("new");
+  }, [draft.ready, seasonSelection, existingSeasons]);
 
   // Clean up active uploads on unmount
   useEffect(() => {
@@ -473,6 +480,7 @@ export default function BulkUploadTab({
         ok: false,
         msg:
           err?.response?.data?.message ||
+          err?.message ||
           "Failed to save bulk upload episodes.",
       });
     } finally {
@@ -689,7 +697,7 @@ E03 Girl of Steel 24m`}
                     {(isUploading || fileState.status === "done") && (
                       <p role="status" className="text-xs text-neutral-300">
                         {fileState.transferStage || "Preparing upload…"}
-                        {fileState.safeToClose
+                        {fileState.transferState === "ready" ? " Ready for playback." : fileState.safeToClose
                           ? " Safe to close — the server keeps working."
                           : " Keep this tab open."}
                       </p>
@@ -804,7 +812,7 @@ E03 Girl of Steel 24m`}
                         {hasMatch ? (
                           m.file!.status === "done" ? (
                             <span className="text-[#46d369] font-medium flex items-center gap-1  text-xs">
-                              <CheckCircle2 size={12} /> Ready
+                              <CheckCircle2 size={12} /> {m.file!.transferState === "ready" ? "Video ready" : "Upload saved · processing"}
                             </span>
                           ) : m.file!.status === "error" ? (
                             <span className="text-[#a1a1a6] font-medium flex items-center gap-1  text-xs">
