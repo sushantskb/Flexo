@@ -39,6 +39,7 @@ async function probeFile(url: string): Promise<boolean> {
   try {
     const response = await fetch(url, { method: "HEAD", redirect: "error", signal: AbortSignal.timeout(8000) });
     if (response.status === 404) return false;
+    if (response.status === 403) throw new MigrationError("Source CDN denied access (HTTP 403). Check the source library's CDN token authentication key and Block Direct URL File Access / Allowed Domains settings. The library API key does not authorize CDN file downloads. No library switch has occurred.");
     if (!response.ok) throw new MigrationError(`A video file returned ${response.status}. Check CDN token authentication and referrer restrictions.`);
     if (response.headers.get("content-type")?.includes("text/html")) return false;
     return true;
@@ -50,7 +51,15 @@ async function probeFile(url: string): Promise<boolean> {
 
 export async function chooseSourceFile(source: BunnyConfig, videoId: string, allowMp4: boolean): Promise<{ url: string; kind: string }> {
   const original = signBunnyPath(source, videoId, "original", 86400);
-  if (await probeFile(original)) return { url: original, kind: "original" };
+  let originalAccessError: MigrationError | undefined;
+  try {
+    if (await probeFile(original)) return { url: original, kind: "original" };
+  } catch (error) {
+    // Some libraries deny original downloads while allowing encoded MP4 files.
+    // Try only the explicitly approved fallback, without relaxing CDN security.
+    if (!allowMp4 || !(error instanceof MigrationError) || !error.message.startsWith("Source CDN denied access")) throw error;
+    originalAccessError = error;
+  }
   if (allowMp4) {
     const video: Video = await bunnyRequest(source, `videos/${videoId}`);
     if (video.hasMP4Fallback) {
@@ -62,6 +71,7 @@ export async function chooseSourceFile(source: BunnyConfig, videoId: string, all
       }
     }
   }
+  if (originalAccessError) throw originalAccessError;
   throw new MigrationError("Original file is unavailable. Re-upload the original to the source library, or allow MP4 fallback if one exists. An HLS playlist cannot replace the source file.");
 }
 
@@ -198,6 +208,10 @@ async function processItem(job: BunnyMigration, source: BunnyConfig, destination
   } catch (error) {
     const message = error instanceof MigrationError || error instanceof BunnyConfigError ? error.message : "Could not finish this video. Progress is saved; retry it.";
     await prismadb.bunnyMigrationItem.update({ where: { id: item.id }, data: { status: "error", lastError: message } });
+    // A shared source-access failure cannot be repaired by attempting every video.
+    if (error instanceof MigrationError && message.startsWith("Source CDN denied access")) {
+      await prismadb.bunnyMigration.update({ where: { id: job.id }, data: { status: "blocked", lastError: message } });
+    }
   }
   return true;
 }

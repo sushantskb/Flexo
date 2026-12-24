@@ -229,3 +229,18 @@ test('success-only fetch responses discover the imported GUID without submitting
 test('hosting status gives a restart instruction when the running client lacks new models', async () => {
   await assert.rejects(modules({}).load('bunnyMigration').migrationStatus(), /outdated database client.*Restart the admin server/);
 });
+
+test('source CDN authorization failures explain the shared blocker and never import a copy',async()=>{
+ let downloads=0;
+ const migration=modules({},async(url)=>{downloads++;assert.ok(url.includes('/original'));return json({},403)}).load('bunnyMigration');
+ await assert.rejects(migration.chooseSourceFile(source,oldId,false),/Source CDN denied access.*403.*CDN token authentication key/);
+ assert.equal(downloads,1);
+});
+
+test('explicit MP4 fallback works when original downloads return 403 but encoded files are accessible',async()=>{
+ const calls=[];const migration=modules({},async url=>{calls.push(url);if(url.includes('/original'))return json({},403);if(url.includes('video.bunnycdn.com'))return json({hasMP4Fallback:true,availableResolutions:'360p,720p,1080p'});return json({});}).load('bunnyMigration');
+ const selected=await migration.chooseSourceFile(source,oldId,true);assert.equal(selected.kind,'1080p MP4');assert.ok(selected.url.includes('play_1080p.mp4'));assert.equal(calls.length,3);
+});
+test('original access error remains actionable when an approved MP4 fallback does not exist',async()=>{
+ const migration=modules({},async url=>url.includes('/original')?json({},403):json({hasMP4Fallback:false})).load('bunnyMigration');await assert.rejects(migration.chooseSourceFile(source,oldId,true),/Source CDN denied access/);
+});
