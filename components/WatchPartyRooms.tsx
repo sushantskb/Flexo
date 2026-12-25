@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import Link from 'next/link';
-import {Users,ChevronDown,Popcorn} from 'lucide-react';
+import {Users,ChevronDown,Popcorn,Trash2,Loader2} from 'lucide-react';
 import useWatchParties,{partyRequest,partyTime,notifyWatchPartiesChanged} from '@/hooks/useWatchParties';
 import CreateWatchParty from './CreateWatchParty';
 export function WatchPartyNav(){
@@ -14,7 +14,14 @@ export function WatchPartyTitleRooms({movieId,seriesId}:{movieId?:string;seriesI
  return <div className="party-title-rooms"><Users size={20}/><div><strong>{rooms.length} active {rooms.length===1?'room':'rooms'} for this title</strong>{rooms.map(room=><p key={room.id}>{room.title} · {partyTime(room.position)} · {room.watching} connected</p>)}<small>Use Re-enter room in the navbar to return or end a room.</small></div></div>;
 }
 export function WatchPartyContinue(){
- const {data}=useWatchParties();const history=data?.history||[];
+ const {data,mutate}=useWatchParties();const history=data?.history||[];
+ const [removing,setRemoving]=useState(''),[removeError,setRemoveError]=useState('');
+ const remove=async(item:typeof history[number])=>{
+  if(removing)return;const id=item.episodeId||item.movieId||'';setRemoving(id);setRemoveError('');
+  try{await partyRequest('party:history-remove',item.episodeId?{episodeId:item.episodeId}:{movieId:item.movieId});await mutate(previous=>previous?{...previous,history:previous.history.filter(saved=>(saved.episodeId||saved.movieId)!==id)}:previous,false);notifyWatchPartiesChanged()}
+  catch(error){setRemoveError(error instanceof Error?error.message:'Could not remove saved progress. Please try again.')}finally{setRemoving('')}
+ };
+
  if(!history.length)return null;
- return <section className="party-continue"><h2><Popcorn size={24}/> Continue with friends</h2><p>Pick up the story. Bring the gang back.</p><div className="party-continue-row">{history.map(item=>{const active=data?.activeRooms.find(room=>room.id===item.roomId);return <article className="party-history-card" key={item.episodeId||item.movieId}><div className="party-history-art">{item.thumbnailUrl&&<img loading="lazy" decoding="async" src={item.thumbnailUrl} alt=""/>}<span>🍿 WATCH WITH FRIENDS</span><b>{partyTime(item.position)}</b></div><div className="party-history-info"><h3>{item.title}</h3><p>{active?'Your room is still open':'Previous room ended or expired'} · Saved at {partyTime(item.position)}</p><CreateWatchParty movieId={item.movieId} episodeId={item.episodeId} historyId={item.roomId} label="New room · continue watching"/><small>A fresh invite and chat, starting from your saved position.</small></div></article>})}</div></section>;
+ return <section className="party-continue"><h2><Popcorn size={24}/> Continue with friends</h2><p>Pick up the story. Bring the gang back.</p>{removeError&&<p role="alert" className="party-history-error">{removeError}</p>}<div className="party-continue-row">{history.map(item=>{const active=data?.activeRooms.find(room=>room.id===item.roomId);return <article className="party-history-card" key={item.episodeId||item.movieId}><div className="party-history-art">{item.thumbnailUrl&&<img loading="lazy" decoding="async" src={item.thumbnailUrl} alt=""/>}<span>🍿 WATCH WITH FRIENDS</span><b>{partyTime(item.position)}</b></div><div className="party-history-info"><div className="party-history-heading"><h3>{item.title}</h3><button type="button" className="party-history-remove" disabled={!!removing} title="Remove from Continue with friends and reset your saved party position" aria-label={`Remove ${item.title} from Continue with friends`} onClick={()=>void remove(item)}>{removing===(item.episodeId||item.movieId)?<Loader2 size={14} className="animate-spin"/>:<Trash2 size={14}/>}<span>{removing===(item.episodeId||item.movieId)?'Removing…':'Remove'}</span></button></div><p>{active?'Your room is still open':'Previous room ended or expired'} · Saved at {partyTime(item.position)}</p><CreateWatchParty movieId={item.movieId} episodeId={item.episodeId} historyId={item.roomId} label="New room · continue watching"/><small>A fresh invite and chat, starting from your saved position.</small></div></article>})}</div></section>;
 }

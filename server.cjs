@@ -9,7 +9,12 @@ app.prepare().then(async()=>{
  // Expiry maintenance must not delay opening the HTTP port on a slow MongoDB connection.
  void db.$runCommandRaw({update:'WatchParty',updates:[{q:{expiresAt:{$gt:Date.now()+idleTimeout}},u:{$set:{expiresAt:Date.now()+idleTimeout}},multi:true}]}).catch(error=>console.error('Party expiry migration:',error.message));
  const position=room=>Math.max(0,room.position+(room.paused?0:(Date.now()-room.at)/1000));
- async function remember(room,users=[...new Set([...room.members.values()].map(member=>member.id))]){const info=await asset(room);for(const userId of users)await db.$runCommandRaw({update:"WatchPartyHistory",updates:[{q:{_id:`${userId}:${room.episodeId||room.movieId}`},u:{$set:{userId,roomId:room.id,movieId:room.movieId,episodeId:room.episodeId||null,title:info.title,thumbnailUrl:info.thumbnailUrl||"",seriesId:info.seriesId||null,position:position(room),updatedAt:Date.now()}},upsert:true}]});}
+ async function remember(room,users=[...new Set([...room.members.values()].map(member=>member.id))]){const info=await asset(room);for(const userId of users){
+  const id=`${userId}:${room.episodeId||room.movieId}`;
+  const result=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{_id:id},limit:1});const previous=result.cursor.firstBatch[0];
+  if(previous?.hidden&&previous.roomId===room.id)continue;
+  await db.$runCommandRaw({update:'WatchPartyHistory',updates:[{q:{_id:id,...(previous?{$or:[{hidden:{$ne:true}},{roomId:{$ne:room.id}}]}:{})},u:{$set:{userId,roomId:room.id,movieId:room.movieId,episodeId:room.episodeId||null,title:info.title,thumbnailUrl:info.thumbnailUrl||'',seriesId:info.seriesId||null,position:position(room),hidden:false,updatedAt:Date.now()}},upsert:!previous}]});
+ }}
 
  io.use(async(socket,done)=>{try{
   const origin=socket.handshake.headers.origin;
@@ -28,16 +33,24 @@ app.prepare().then(async()=>{
   const user=socket.data.user;let last=0,lastVoice=0;
   const action=(name,fn)=>socket.on(name,async(data,ack)=>{if(typeof ack!=='function')return;try{if(name==='party:voice-token'){if(Date.now()-lastVoice<1000)throw Error('Please wait before joining voice again.');lastVoice=Date.now()}else if(name!=='party:voice-leave'){if(Date.now()-last<150)throw Error('Please wait.');last=Date.now()}ack({ok:true,...await fn(data||{})});}catch(error){ack({ok:false,message:error.message||'Party request failed.'})}});
   action('party:list',async()=>{
-   const historyResult=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{userId:user.id},sort:{updatedAt:-1},limit:20});const history=historyResult.cursor.firstBatch;
+   const historyResult=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{userId:user.id,hidden:{$ne:true}},sort:{updatedAt:-1},limit:20});const history=historyResult.cursor.firstBatch.filter(item=>!item.hidden);
    const result=await db.$runCommandRaw({find:'WatchParty',filter:{expiresAt:{$gt:Date.now()},$or:[{hostId:user.id},{memberIds:user.id},{_id:{$in:[...history.map(item=>item.roomId),...[...rooms.values()].filter(room=>[...room.members.values()].some(member=>member.id===user.id)).map(room=>room.id)]}}]},limit:20});
    const activeRooms=[];for(const row of result.cursor.firstBatch){const room=rooms.get(row._id)||{...row,id:row._id,members:new Map()};try{const info=await asset(room);activeRooms.push({id:room.id,title:info.title,thumbnailUrl:info.thumbnailUrl,seriesId:info.seriesId,movieId:room.movieId,episodeId:room.episodeId,position:position(room),expiresAt:room.expiresAt,watching:room.members.size,isHost:room.hostId===user.id});}catch{}}
    return {activeRooms,history:history.map(({_id,userId,...item})=>item)};
+  });
+  action('party:history-remove',async data=>{
+   const assetId=data.episodeId||data.movieId;
+   if(!/^[a-f0-9]{24}$/.test(assetId||'')||(data.movieId&&data.episodeId))throw Error('Choose one movie or episode.');
+   const id=`${user.id}:${assetId}`,result=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{_id:id,userId:user.id},limit:1});
+   const existing=result.cursor.firstBatch[0];if(!existing)return {};
+   const {_id,...saved}=existing;
+   await db.$runCommandRaw({update:'WatchPartyHistory',updates:[{q:{_id:id,userId:user.id},u:{$set:{...saved,position:0,hidden:true,updatedAt:Date.now()}},upsert:false}]});return {};
   });
   action('party:create',async data=>{
    if(socket.data.room)throw Error('Leave your current party first.');
    const quota=await db.$runCommandRaw({count:'WatchParty',query:{hostId:user.id,expiresAt:{$gt:Date.now()}}});if(quota.n>=3){const result=await db.$runCommandRaw({find:'WatchParty',filter:{hostId:user.id,expiresAt:{$gt:Date.now()}},limit:3});const activeRooms=await Promise.all(result.cursor.firstBatch.map(async row=>{let title='Previous watch party';try{title=(await asset({...row,id:row._id})).title}catch{}return {id:row._id,title}}));return {ok:false,message:'You have three active rooms. Choose one to end before starting this movie night.',activeRooms};}
    if(!/^[a-f0-9]{24}$/.test(data.movieId||data.episodeId||''))throw Error('Choose a movie or episode.');
-   if(data.historyId){const result=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{_id:`${user.id}:${data.episodeId||data.movieId}`},limit:1});const previous=result.cursor.firstBatch[0];if(!previous||previous.roomId!==data.historyId)throw Error('Saved movie night not found.');data.startPosition=previous.position;}
+   if(data.historyId){const result=await db.$runCommandRaw({find:'WatchPartyHistory',filter:{_id:`${user.id}:${data.episodeId||data.movieId}`},limit:1});const previous=result.cursor.firstBatch[0];if(!previous||previous.hidden||previous.roomId!==data.historyId)throw Error('Saved movie night not found.');data.startPosition=previous.position;}
    const room={id:randomBytes(16).toString('hex'),movieId:data.movieId||null,episodeId:data.episodeId||null,hostId:user.id,position:Number.isFinite(data.startPosition)?Math.max(0,Math.min(86400,data.startPosition)):0,paused:true,at:Date.now(),version:1,expiresAt:Date.now()+idleTimeout,members:new Map()};await asset(room);await save(room);rooms.set(room.id,room);return {roomId:room.id};
   });
   action('party:join',async data=>{

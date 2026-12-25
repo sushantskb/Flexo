@@ -36,6 +36,18 @@ test('party authorization, lightweight heartbeats, private continuation history 
   guestManager.disconnect();await wait();const leftExpiry=rows.get(fresh.roomId).expiresAt;assert.ok(leftExpiry-clockNow()<=30*60*1000);clockOffset+=29*60*1000;await cleanup();assert.ok(rows.has(fresh.roomId));clockOffset+=2*60*1000;await cleanup();assert.equal(rows.has(fresh.roomId),false,'room expires after 30 minutes without party tabs');assert.ok(history.has('guest:'+ '1'.repeat(24)),'saved continuity survives expiry');
 
 
+  const remover=await connect('guest');const movieId='1'.repeat(24),episodeId='2'.repeat(24);
+  assert.equal((await event(remover,'party:history-remove',{movieId,userId:'host'})).ok,true);
+  assert.equal(history.get('guest:'+movieId).position,0);assert.equal(history.get('guest:'+movieId).hidden,true);
+  assert.equal(history.get('host:'+movieId).position,42,'another account retains its progress');
+  await wait();assert.equal((await event(remover,'party:list',{})).history.length,0);
+  await wait();assert.equal((await event(remover,'party:create',{movieId,historyId:created.roomId})).ok,false,'hidden history cannot resume stale progress');
+  await wait();assert.equal((await event(remover,'party:history-remove',{movieId,episodeId})).ok,false);
+  const beforeRemove=rows.get(episodeRoom.roomId).position;
+  assert.equal((await event(outsider,'party:history-remove',{episodeId})).ok,true);
+  await cleanup();assert.equal(history.get('outsider:'+episodeId).hidden,true,'live room maintenance does not recreate removed history');assert.equal(rows.get(episodeRoom.roomId).position,beforeRemove,'removing personal history does not seek the shared room');
+  await wait();const resetRoom=await event(remover,'party:create',{movieId});assert.equal(resetRoom.ok,true);assert.equal(rows.get(resetRoom.roomId).position,0);
+  await wait();await event(remover,'party:join',{roomId:resetRoom.roomId});assert.equal(history.get('guest:'+movieId).hidden,false);assert.equal(history.get('guest:'+movieId).position,0);
 
  }finally{clients.forEach(s=>s.disconnect());await new Promise(resolve=>realtime.close(resolve));}
 });
