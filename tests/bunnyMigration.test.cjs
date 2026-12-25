@@ -244,3 +244,54 @@ test('explicit MP4 fallback works when original downloads return 403 but encoded
 test('original access error remains actionable when an approved MP4 fallback does not exist',async()=>{
  const migration=modules({},async url=>url.includes('/original')?json({},403):json({hasMP4Fallback:false})).load('bunnyMigration');await assert.rejects(migration.chooseSourceFile(source,oldId,true),/Source CDN denied access/);
 });
+
+test('MP4 duration mismatches use completed source and destination video playlists',async()=>{
+ const master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,RESOLUTION=1920x1080\n1080p/video.m3u8';
+ const vod=seconds=>'#EXTM3U\n#EXTINF:'+seconds+',\nsegment.ts\n#EXT-X-ENDLIST\n';
+ const calls=[];const migration=modules({},async url=>{calls.push(url);return json(url.includes('playlist.m3u8')?master:vod(url.includes('old.b-cdn.net')?1420.952:1420.963));}).load('bunnyMigration');
+ await migration.verifyCopiedDuration(source,destination,{oldId,newId,sourceKind:'1080p MP4'},1525,1420);
+ assert.equal(calls.length,4);
+});
+test('completed playlists still reject an actually shortened destination',async()=>{
+ const vod=seconds=>'#EXTM3U\n#EXTINF:'+seconds+',\nsegment.ts\n#EXT-X-ENDLIST\n';
+ const migration=modules({},async url=>json(vod(url.includes('old.b-cdn.net')?1500:1420))).load('bunnyMigration');
+ await assert.rejects(migration.verifyCopiedDuration(source,destination,{oldId,newId,sourceKind:'1080p MP4'},1525,1420),/duration does not match/);
+});
+test('missing or external video playlists cannot approve a duration mismatch',async()=>{
+ for(const playlist of ['#EXTM3U\n#EXTINF:1420,\nsegment.ts', '#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\nhttps://other.example/video.m3u8']){
+  const migration=modules({},async()=>json(playlist)).load('bunnyMigration');
+  await assert.rejects(migration.verifyCopiedDuration(source,destination,{oldId,newId,sourceKind:'1080p MP4'},1525,1420),/not complete|Unexpected video playlist/);
+ }
+});
+test('matching metadata avoids extra requests and original-file mismatches remain blocked',async()=>{
+ const migration=modules().load('bunnyMigration');
+ await migration.verifyCopiedDuration(source,destination,{oldId,newId,sourceKind:'1080p MP4'},1421,1420);
+ await assert.rejects(migration.verifyCopiedDuration(source,destination,{oldId,newId,sourceKind:'original'},1525,1420),/duration does not match/);
+});
+
+async function preparedSwitch(){
+ const {db,state}=memoryDatabase();const bunny=provider();
+ const network=async(url,init)=>url.includes('/videos/'+otherId)?json({},404):bunny.network(url,init);
+ const migration=modules(db,network).load('bunnyMigration');await migration.startMigration(destination,false);
+ for(let n=0;n<10&&state.job.status!=='switching';n++)await migration.advanceMigration();
+ return {db,state,migration};
+}
+test('final switch retains obsolete incomplete checkpoints whose remote videos no longer exist',async()=>{
+ const {db,state,migration}=await preparedSwitch();let deletes=0;
+ db.adminUpload.findMany=async()=>[{id:otherId,completed:false,libraryId:source.libraryId}];db.adminUpload.delete=async()=>{deletes++};
+ await migration.advanceMigration();assert.equal(state.job.status,'completed');assert.equal(deletes,0);assert.equal(state.active!==null,true);
+});
+test('a referenced missing upload still blocks the switch and rolls back catalogue edits',async()=>{
+ const {db,state,migration}=await preparedSwitch();
+ db.adminUpload.findMany=async()=>[{id:otherId,completed:false,libraryId:source.libraryId}];
+ db.adminDraft.findMany=async()=>[{id:'draft',data:{videoId:otherId}}];
+ await migration.advanceMigration();assert.equal(state.job.status,'blocked');assert.equal(state.active,null);assert.ok(state.movies[0].videoUrl.includes(oldId));assert.match(state.job.lastError,/draft references a video missing/);
+});
+test('completed checkpoints without a mapping are never silently skipped',async()=>{
+ const {db,state,migration}=await preparedSwitch();db.adminUpload.findMany=async()=>[{id:otherId,completed:true,libraryId:source.libraryId}];
+ await migration.advanceMigration();assert.equal(state.job.status,'blocked');assert.equal(state.active,null);assert.match(state.job.lastError,/upload checkpoint/);
+});
+test('failed-step retry cannot reset an active batch',async()=>{
+ const {db,state}=memoryDatabase();const migration=modules(db,provider().network).load('bunnyMigration');await migration.startMigration(destination,false);
+ await assert.rejects(migration.controlMigration('retry'),/in-progress batch/);assert.equal(state.job.status,'scanning');
+});

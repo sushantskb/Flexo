@@ -76,18 +76,6 @@ export default function AdminNav() {
             Flixo <span className="studio-brand-secondary">Studio</span>
           </span>
         </Link>
-        <nav className="studio-top-nav" aria-label="Main navigation">
-          {items.slice(0, 4).map(({ label, href }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active(href) ? "page" : undefined}
-              className={active(href) ? "is-active" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
         <div
           className="studio-account"
           ref={accountRef}
@@ -146,17 +134,6 @@ export default function AdminNav() {
             </div>
           )}
         </div>
-        <nav className="studio-mobile-tools" aria-label="Workspace tools">
-          {items.slice(4).map(({ label, href }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active(href) ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
       </header>
       <aside className="admin-nav studio-rail">
         <nav aria-label="Workspace navigation">
@@ -169,7 +146,8 @@ export default function AdminNav() {
               aria-current={active(href) ? "page" : undefined}
               className={active(href) ? "is-active" : undefined}
             >
-              <Icon size={19} strokeWidth={1.65} />
+              <Icon size={19} strokeWidth={1.65} aria-hidden="true" />
+              <span className="studio-dock-label">{label === "Video hosting" ? "Hosting" : label}</span>
             </Link>
           ))}
         </nav>

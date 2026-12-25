@@ -4,7 +4,7 @@ import prismadb from "@/lib/prismadb";
 import { BunnyConfig, BunnyConfigError, getBunnyConfig, openConfig, sealConfig, signBunnyPath, validateBunnyConfig } from "@/lib/bunnyConfig";
 
 export class MigrationError extends Error {
-  constructor(message: string, public readonly rejected = false) { super(message); }
+  constructor(message: string, public readonly rejected = false, public readonly statusCode?: number) { super(message); }
 }
 const guidPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export const ACTIVE_MIGRATION_STATES = ["scanning", "copying", "blocked", "paused", "switching"];
@@ -22,7 +22,7 @@ export async function bunnyRequest(config: BunnyConfig, path: string, init: Requ
       redirect: "error",
     });
   } catch { throw new MigrationError("Could not reach Bunny. Your progress is saved; retry when the connection is available."); }
-  if (!response.ok) throw new MigrationError(`Bunny returned ${response.status}. Check the library ID and library API key, then retry.`, response.status >= 400 && response.status < 500 && response.status !== 408);
+  if (!response.ok) throw new MigrationError(`Bunny returned ${response.status}. Check the library ID and library API key, then retry.`, response.status >= 400 && response.status < 500 && response.status !== 408, response.status);
   const result = await response.json().catch(() => null);
   if (!result) throw new MigrationError("Bunny returned an unreadable response. Progress is saved; retry to recover the operation.");
   if (result.success === false) throw new MigrationError("Bunny rejected the operation. Check library permissions and the source file, then retry.", true);
@@ -83,6 +83,56 @@ export async function verifyPlayback(config: BunnyConfig, videoId: string) {
   if (!response.ok) throw new MigrationError(`Destination playback returned ${response.status}. Check its hostname, token key, and referrer restrictions.`);
   const playlist = await response.text();
   if (!playlist.trimStart().startsWith("#EXTM3U") || !/#EXT-X-STREAM-INF|#EXTINF/.test(playlist)) throw new MigrationError("The destination did not return a playable HLS playlist.");
+}
+
+// Verify encoded MP4 migrations against the actual completed video timeline.
+// Container/API duration can include longer auxiliary tracks than the video.
+async function vodDuration(config: BunnyConfig, videoId: string, height: number): Promise<number> {
+  const read = async (filename: string) => {
+    let response: Response;
+    try { response = await fetch(signBunnyPath(config, videoId, filename, 3600), { redirect: "error", signal: AbortSignal.timeout(8000) }); }
+    catch { throw new MigrationError("Could not verify the encoded video duration. Progress is retained; retry when playback is reachable."); }
+    if (!response.ok) throw new MigrationError(`Duration verification returned HTTP ${response.status}. Check playback access and retry.`);
+    const text = await response.text();
+    if (text.length > 2_000_000 || !text.trimStart().startsWith("#EXTM3U")) throw new MigrationError("Duration verification did not return a valid video playlist.");
+    return text;
+  };
+  let playlist = await read("playlist.m3u8");
+  if (!/^#EXTINF:/m.test(playlist)) {
+    const lines = playlist.split(/\r?\n/);
+    let variant: string | undefined;
+    for (let index = 0; index < lines.length; index++) {
+      if (!lines[index].startsWith("#EXT-X-STREAM-INF:")) continue;
+      const resolution = lines[index].match(/RESOLUTION=\d+x(\d+)/);
+      if (!resolution || Number(resolution[1]) !== height) continue;
+      variant = lines.slice(index + 1).find(line => line.trim() && !line.startsWith("#"))?.trim();
+      break;
+    }
+    if (!variant) throw new MigrationError("The expected video resolution is unavailable for duration verification. Keep the source library and review this copy.");
+    const resolved = new URL(variant, `${config.hostname}/${videoId}/`);
+    const prefix = `/${videoId}/`;
+    if (resolved.origin !== new URL(config.hostname).origin || !resolved.pathname.startsWith(prefix) || resolved.search || resolved.hash) throw new MigrationError("Unexpected video playlist path. Duration verification was stopped.");
+    const filename = resolved.pathname.slice(prefix.length);
+    if (!/^(?:[a-z\d_-]+\/)*[a-z\d_.-]+$/i.test(filename) || filename.includes("..")) throw new MigrationError("Unexpected video playlist path. Duration verification was stopped.");
+    playlist = await read(filename);
+  }
+  if (!/^#EXT-X-ENDLIST\s*$/m.test(playlist)) throw new MigrationError("The video playlist is not complete yet. Wait for processing to finish and retry.");
+  const segments = [...playlist.matchAll(/^#EXTINF:([\d.]+),/gm)].map(match => Number(match[1]));
+  const duration = segments.reduce((sum, segment) => sum + segment, 0);
+  if (!segments.length || !segments.every(segment => Number.isFinite(segment) && segment > 0) || !Number.isFinite(duration)) throw new MigrationError("The video playlist has no valid duration. Review the copy before retrying.");
+  return duration;
+}
+
+export async function verifyCopiedDuration(source: BunnyConfig, destination: BunnyConfig, item: { oldId: string; newId: string; sourceKind?: string | null }, originalLength?: number, copiedLength?: number) {
+  const matches = (expected: number, actual?: number) => Number.isFinite(actual) && actual! > 0 && Math.abs(expected - actual!) <= Math.max(3, expected * 0.01);
+  if (!originalLength || matches(originalLength, copiedLength)) return;
+  const fallback = item.sourceKind?.match(/^(\d+)p MP4$/);
+  if (fallback && copiedLength && copiedLength > 0) {
+    const height = Number(fallback[1]);
+    const [sourceDuration, destinationDuration] = await Promise.all([vodDuration(source, item.oldId, height), vodDuration(destination, item.newId, height)]);
+    if (matches(sourceDuration, destinationDuration) && matches(destinationDuration, copiedLength)) return;
+  }
+  throw new MigrationError("The copied video's duration does not match its source. Review it before retrying.");
 }
 
 export function rewriteBunnyValue(value: unknown, source: BunnyConfig, destination: BunnyConfig, mapping: Map<string, string>): any {
@@ -199,7 +249,7 @@ async function processItem(job: BunnyMigration, source: BunnyConfig, destination
     if (video.status === 4 && video.encodeProgress === 100) {
       await verifyPlayback(destination, newId);
       const original: Video = await bunnyRequest(source, `videos/${item.oldId}`);
-      if (original.length && (!video.length || Math.abs(original.length - video.length) > Math.max(3, original.length * 0.01))) throw new MigrationError("The copied video's duration does not match its source. Review it before retrying.");
+      await verifyCopiedDuration(source, destination, { oldId: item.oldId, newId, sourceKind: item.sourceKind }, original.length, video.length);
       await bunnyRequest(destination, `videos/${newId}`, { method: "POST", body: JSON.stringify({ title: item.title }) });
       await prismadb.bunnyMigrationItem.update({ where: { id: item.id }, data: { status: "ready", lastError: null } });
     } else {
@@ -222,6 +272,18 @@ export async function switchLibrary(job: BunnyMigration, source: BunnyConfig, de
   const items = await prismadb.bunnyMigrationItem.findMany({ where: { runId: job.runId } });
   if (items.some((item) => item.status !== "ready" || !item.newId)) throw new MigrationError("Every video must be ready before switching libraries.");
   const mapping = new Map(items.map((item) => [item.oldId, item.newId!]));
+  // Legacy interrupted uploads can leave checkpoints after their remote video
+  // was removed. Keep those records, but do not let them block a valid switch.
+  // Catalogue/draft references are still validated inside the transaction below.
+  const staleCheckpoints = new Set<string>();
+  for (const upload of await prismadb.adminUpload.findMany({ where: { libraryId: source.libraryId } })) {
+    if (mapping.has(upload.id) || upload.completed) continue;
+    try { await bunnyRequest(source, `videos/${upload.id}`); }
+    catch (error) {
+      if (error instanceof MigrationError && error.statusCode === 404) staleCheckpoints.add(upload.id);
+      else throw error;
+    }
+  }
   await prismadb.$transaction(async (tx) => {
     const locked = await tx.bunnyMigration.findUnique({ where: { id: job.id } });
     if (!locked || locked.runId !== job.runId || locked.lockToken !== job.lockToken || locked.status !== "switching") throw new MigrationError("The migration changed. Refresh and retry.");
@@ -272,8 +334,11 @@ export async function switchLibrary(job: BunnyMigration, source: BunnyConfig, de
     }
     for (const upload of await tx.adminUpload.findMany({ where: { libraryId: source.libraryId } })) {
       const nextId = mapping.get(upload.id);
-      if (!nextId) throw new MigrationError("An upload checkpoint is missing from the migration. Finish or remove that upload before switching.");
-      await tx.adminUpload.upsert({ where: { id: nextId }, create: { id: nextId, ownerId: upload.ownerId, scope: upload.scope, fingerprint: upload.fingerprint, libraryId: destination.libraryId, completed: true }, update: { libraryId: destination.libraryId, completed: true, uploadUrl: null } });
+      if (!nextId) {
+        if (!upload.completed && staleCheckpoints.has(upload.id)) continue;
+        throw new MigrationError("An upload checkpoint is missing from the migration. Finish or remove that upload before switching.");
+      }
+      await tx.adminUpload.upsert({ where: { id: nextId }, create: { id: nextId, ownerId: upload.ownerId, scope: upload.scope, fingerprint: upload.fingerprint, slot: upload.slot, name: upload.name, libraryId: destination.libraryId, completed: true }, update: { libraryId: destination.libraryId, completed: true, uploadUrl: null } });
       await tx.adminUpload.delete({ where: { id: upload.id } });
     }
     await tx.bunnyConfiguration.upsert({ where: { id: "active" }, create: { id: "active", encryptedConfig: job.destinationConfig }, update: { encryptedConfig: job.destinationConfig } });
@@ -315,6 +380,7 @@ export async function controlMigration(action: string) {
     return;
   }
   if (action !== "retry") throw new MigrationError("Unknown migration action.");
+  if (job.status !== "blocked") throw new MigrationError("Wait for the in-progress batch to finish before retrying failed steps.");
   await prismadb.$transaction(async (tx) => {
     const updated = await tx.bunnyMigration.updateMany({ where: { id: job.id, runId: job.runId, status: job.status, lockUntil: { lt: new Date() } }, data: { status: "scanning", nextPage: 1, lastError: null } });
     if (!updated.count) throw new MigrationError("A migration step is still finishing. Try again shortly.");

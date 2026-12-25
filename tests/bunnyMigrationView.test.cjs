@@ -1,0 +1,4 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const output={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/bunnyMigrationView.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:output});
+test('migration tabs separate verified, failed and active videos',()=>{assert.equal(output.migrationTabFor('ready'),'completed');assert.equal(output.migrationTabFor('error'),'failed');for(const status of ['pending','locating','encoding'])assert.equal(output.migrationTabFor(status),'progress')});
+test('retry remains disabled until the batch is blocked and no request is in flight',()=>{for(const status of ['copying','scanning','switching','completed','cancelled'])assert.equal(output.canRetryMigration(status),false);assert.equal(output.canRetryMigration('blocked',true),false);assert.equal(output.canRetryMigration('blocked'),true)});

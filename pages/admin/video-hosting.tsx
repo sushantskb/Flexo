@@ -1,3 +1,4 @@
+import {migrationTabFor,canRetryMigration,type MigrationTab} from "@/lib/bunnyMigrationView";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -25,6 +26,7 @@ export default function VideoHostingPage() {
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [notice, setNotice] = useState("");
+  const [tab, setTab] = useState<MigrationTab>("progress");
   const job = data?.job;
   const active = !!job && !["completed", "cancelled"].includes(job.status);
   const working = !!job && ongoing.includes(job.status);
@@ -70,6 +72,13 @@ export default function VideoHostingPage() {
   const failed = job?.items.filter((item) => item.status === "error").length ?? 0;
   const total = job?.items.length ?? 0;
   const sourceAccessError = job?.items.find(item => item.lastError && /(?:Source CDN denied access|video file returned 403)/.test(item.lastError));
+  const inProgress = total - ready - failed;
+  const filteredItems = job?.items.filter(item => migrationTabFor(item.status) === tab) || [];
+  const retryAllowed = !!job && canRetryMigration(job.status, busy);
+  useEffect(() => {
+    if (!job) return;
+    setTab(job.items.some(item => migrationTabFor(item.status) === "progress") ? "progress" : job.items.some(item => item.status === "error") ? "failed" : "completed");
+  }, [job?.runId]);
   const percent = job?.status === "completed" ? 100 : total ? Math.round(ready / total * 100) : 0;
   const fieldClass = "mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400 disabled:opacity-50";
 
@@ -108,8 +117,8 @@ export default function VideoHostingPage() {
             <div className="flex flex-wrap items-start justify-between gap-5">
               <div><h2 id="migration-heading" className="flex items-center gap-2 text-xl font-semibold">{job.status === "completed" && <CheckCircle2 className="text-emerald-400" size={22} />}{paused && working ? "Migration paused" : labels[job.status] || job.status}</h2><p className="mt-2 break-all text-sm text-neutral-400">Destination: library {job.destination.libraryId} · {job.destination.hostname}</p></div>
               {active && <div className="flex flex-wrap gap-2">
-                {working && <button type="button" onClick={() => setPaused(!paused)} className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm">{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume" : "Pause"}</button>}
-                {job.status === "blocked" && <button type="button" disabled={busy} onClick={() => command("retry")} className="flex items-center gap-2 rounded-lg border border-fuchsia-400/30 px-3 py-2 text-sm text-fuchsia-200 disabled:opacity-50"><RefreshCw size={15} /> Retry failed steps</button>}
+                {working && <button type="button" disabled={busy||job.status==="switching"} onClick={() => setPaused(!paused)} className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm">{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume" : "Pause"}</button>}
+                {job.status === "blocked" && <button type="button" disabled={!retryAllowed} onClick={() => command("retry")} className="flex items-center gap-2 rounded-lg border border-fuchsia-400/30 px-3 py-2 text-sm text-fuchsia-200 disabled:opacity-50"><RefreshCw size={15} /> {ready===total&&total>0&&!failed?"Retry final switch":"Retry failed steps"}</button>}
                 {job.status !== "switching" && <button type="button" disabled={busy} onClick={() => command("cancel")} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-neutral-400 disabled:opacity-50">Cancel migration</button>}
               </div>}
             </div>
@@ -120,7 +129,16 @@ export default function VideoHostingPage() {
             {job.status === "cancelled" && <p className="mt-4 text-sm text-neutral-400">The original library remains active. Imported destination copies have been kept.</p>}
             {job.lastError && <p role="alert" className="mt-5 rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 text-sm text-amber-200">{sourceAccessError ? "Source Bunny CDN is returning HTTP 403. Verify the SOURCE library's CDN token key (not its API or embed key), direct-file access, and allowed-domain settings. After correcting settings, retry. If credentials changed, cancel this migration and start a new one to capture them; existing source videos remain intact." : job.lastError}</p>}
             {failed > 0 && <p className="mt-4 text-sm text-amber-200">{failed} videos need attention. Fix the issue described below, then retry when this batch finishes.</p>}
-            {total > 0 && <div className="mt-6 max-h-[520px] overflow-auto rounded-xl border border-white/10"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-[#15131c] text-xs text-neutral-400"><tr><th className="px-4 py-3">Video</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th></tr></thead><tbody className="divide-y divide-white/10">{job.items.map((item) => <tr key={item.oldId}><td className="max-w-sm px-4 py-4"><p className="break-words font-medium">{item.title}</p>{item.lastError && <p className="mt-2 text-xs leading-5 text-amber-200">{item.lastError}</p>}</td><td className="px-4 py-4 text-xs text-neutral-400">{item.sourceKind || "—"}</td><td className="px-4 py-4"><span className={`flex items-center gap-2 whitespace-nowrap text-xs ${item.status === "ready" ? "text-emerald-300" : item.status === "error" ? "text-amber-200" : "text-neutral-400"}`}>{item.status === "ready" ? <CheckCircle2 size={15} /> : item.status === "error" ? <XCircle size={15} /> : <Loader2 size={15} className={["encoding", "locating"].includes(item.status) ? "animate-spin" : ""} />}{labels[item.status] || item.status}</span></td></tr>)}</tbody></table></div>}
+            {total > 0 && <>
+              <div role="tablist" aria-label="Migration videos" className="mt-6 flex flex-wrap gap-2 border-b border-white/10 pb-4">
+                {([{id:"completed",label:"Completed",count:ready},{id:"progress",label:"In progress",count:inProgress},{id:"failed",label:"Failed",count:failed}] as const).map(group => <button key={group.id} id={`migration-tab-${group.id}`} role="tab" type="button" aria-selected={tab===group.id} aria-controls="migration-video-panel" onClick={()=>setTab(group.id)} className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm ${tab===group.id?"border-fuchsia-300/60 bg-fuchsia-400/15 text-fuchsia-100":"border-white/10 text-neutral-400 hover:bg-white/5"}`}>{group.label}<span className="rounded-md bg-white/10 px-2 py-0.5 text-xs">{group.count}</span></button>)}
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-neutral-400">{tab==="completed"?"Verified copies are preserved. Your library switches after final checks succeed.":tab==="progress"?"Pause stops new steps; accepted Bunny imports and encodes continue.":"Retry becomes available after the current batch finishes."}</p>
+                {tab==="progress"&&active&&<div className="flex gap-2">{working&&<button type="button" disabled={busy||job.status==="switching"} onClick={()=>setPaused(!paused)} className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm disabled:opacity-40">{paused?<Play size={15}/>:<Pause size={15}/>} {paused?"Resume":"Pause"}</button>}{job.status!=="switching"&&<button type="button" disabled={busy} onClick={()=>command("cancel")} className="rounded-lg border border-red-300/25 px-3 py-2 text-sm text-red-200 disabled:opacity-40">Cancel migration</button>}</div>}
+                {tab==="failed"&&active&&<button type="button" disabled={!retryAllowed} title={retryAllowed?"Retry failed steps":"Wait for the current batch to finish"} onClick={()=>command("retry")} className="flex items-center gap-2 rounded-lg border border-fuchsia-300/40 px-3 py-2 text-sm text-fuchsia-200 disabled:cursor-not-allowed disabled:opacity-40"><RefreshCw size={15}/> {failed?"Retry failed videos":"Retry final switch"}</button>}
+              </div>
+              <div id="migration-video-panel" role="tabpanel" aria-labelledby={`migration-tab-${tab}`} className="mt-4 max-h-[520px] overflow-auto rounded-xl border border-white/10"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-[#15131c] text-xs text-neutral-400"><tr><th className="px-4 py-3">Video</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th></tr></thead><tbody className="divide-y divide-white/10">{filteredItems.map((item) => <tr key={item.oldId}><td className="max-w-sm px-4 py-4"><p className="break-words font-medium">{item.title}</p>{item.lastError && <p className="mt-2 text-xs leading-5 text-amber-200">{item.lastError}</p>}</td><td className="px-4 py-4 text-xs text-neutral-400">{item.sourceKind || "—"}</td><td className="px-4 py-4"><span className={`flex items-center gap-2 whitespace-nowrap text-xs ${item.status === "ready" ? "text-emerald-300" : item.status === "error" ? "text-amber-200" : "text-neutral-400"}`}>{item.status === "ready" ? <CheckCircle2 size={15} /> : item.status === "error" ? <XCircle size={15} /> : <Loader2 size={15} className={["encoding", "locating"].includes(item.status) ? "animate-spin" : ""} />}{labels[item.status] || item.status}</span></td></tr>)}{!filteredItems.length&&<tr><td colSpan={3} className="px-4 py-10 text-center text-sm text-neutral-400">{tab==="failed"?"No failed videos. Any final-switch issue is shown above.":tab==="progress"?"No videos in progress.":"Completed videos will appear here."}</td></tr>}</tbody></table></div></>}
           </section>}
           {notice && <p role="alert" className="mt-6 rounded-xl border border-amber-400/20 p-4 text-sm text-amber-200">{notice}</p>}
         </>}
